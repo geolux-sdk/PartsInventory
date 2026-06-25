@@ -976,18 +976,46 @@ function hasValue_(value) {
   return true;
 }
 
+// 응답을 객체가 아니라 JSON "문자열"로 반환한다.
+// google.script.run은 복잡한 객체/배열을 직렬화하다 success 핸들러에 null을
+// 넘기는 경우가 있는데, 문자열은 항상 안전하게 전달된다.
+// 클라이언트 runServer()가 JSON.parse 한다.
 function success_(message, data) {
-  return {
+  return JSON.stringify({
     success: true,
     message: message,
-    data: data === undefined ? null : data
-  };
+    data: data === undefined ? null : toClientSafe_(data)
+  });
 }
 
 function failure_(message, error) {
-  return {
+  return JSON.stringify({
     success: false,
     message: message + ' ' + (error && error.message ? error.message : error),
     data: null
-  };
+  });
+}
+
+// google.script.run으로 클라이언트에 넘기기 전, 반환 데이터를 순수 JSON 값으로
+// 정규화한다. Date는 문자열로 바꾸고, undefined/NaN/Infinity 등 직렬화 불가
+// 값을 제거/치환하여 success 핸들러가 null을 받는 문제를 막는다.
+function toClientSafe_(value) {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  try {
+    const timeZone = Session.getScriptTimeZone();
+    const json = JSON.stringify(value, function (key, val) {
+      if (val instanceof Date) {
+        return Utilities.formatDate(val, timeZone, 'yyyy-MM-dd HH:mm:ss');
+      }
+      if (typeof val === 'number' && !isFinite(val)) {
+        return null;
+      }
+      return val;
+    });
+    return json === undefined ? null : JSON.parse(json);
+  } catch (error) {
+    return null;
+  }
 }
