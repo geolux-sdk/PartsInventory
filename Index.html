@@ -5,9 +5,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <script>
-      // 가장 먼저 등록되는 전역 오류 핸들러.
-      // 아래 메인 <script> 블록이 문법 오류로 파싱에 실패하면,
-      // 그 오류가 여기로 잡혀 status 칸에 실제 원인과 줄 번호가 표시됩니다.
+      // 가장 먼저 등록되는 전역 오류 핸들러. 메인 <script>가 파싱/실행에 실패하면
+      // 실제 원인과 줄 번호가 status 칸에 표시된다.
       window.onerror = function (message, source, lineno, colno, error) {
         var status = document.getElementById('status');
         if (status) {
@@ -23,9 +22,7 @@
         font-size: 14px;
       }
 
-      * {
-        box-sizing: border-box;
-      }
+      * { box-sizing: border-box; }
 
       body {
         margin: 0;
@@ -34,20 +31,55 @@
       }
 
       main {
-        padding: 14px;
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 12px;
       }
 
-      h1 {
-        margin: 0 0 12px;
-        font-size: 18px;
-        letter-spacing: 0;
-      }
+      h1 { margin: 0 0 8px; font-size: 18px; }
+      h2 { margin: 0 0 10px; font-size: 15px; }
+      h3 { margin: 16px 0 8px; font-size: 13px; color: #344054; }
 
-      h2 {
+      .status {
+        position: sticky;
+        top: 0;
+        z-index: 5;
         margin: 0 0 10px;
-        font-size: 15px;
-        letter-spacing: 0;
+        border: 1px solid #d7dce2;
+        border-radius: 6px;
+        background: #fff;
+        padding: 8px;
+        color: #475467;
+        font-size: 12px;
       }
+
+      /* Tabs */
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-bottom: 12px;
+      }
+      .tab-btn {
+        flex: 1 1 auto;
+        min-width: 84px;
+        padding: 8px 6px;
+        border: 1px solid #c8d0d9;
+        border-radius: 6px;
+        background: #eef1f5;
+        color: #344054;
+        font-weight: 600;
+        cursor: pointer;
+        font-size: 12px;
+      }
+      .tab-btn.active {
+        background: #1f5fbf;
+        border-color: #1f5fbf;
+        color: #fff;
+      }
+
+      .tab-panel { display: none; }
+      .tab-panel.active { display: block; }
 
       section {
         margin-bottom: 14px;
@@ -64,10 +96,7 @@
         font-size: 12px;
       }
 
-      input,
-      select,
-      textarea,
-      button {
+      input, select, textarea {
         width: 100%;
         min-height: 34px;
         border: 1px solid #c8d0d9;
@@ -75,61 +104,69 @@
         padding: 7px 8px;
         font: inherit;
       }
+      textarea { min-height: 56px; resize: vertical; }
 
-      textarea {
-        min-height: 58px;
-        resize: vertical;
-      }
-
-      button {
-        margin-top: 8px;
-        border-color: #1f5fbf;
-        background: #1f5fbf;
-        color: #fff;
-        cursor: pointer;
-        font-weight: 600;
-      }
-
-      button.secondary {
-        border-color: #667085;
-        background: #667085;
-      }
-
-      .row {
+      /* Responsive form rows: multi-column on wide, single column on narrow */
+      .grid2 {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
         gap: 8px;
       }
 
-      .status {
-        margin: 0 0 12px;
-        border: 1px solid #d7dce2;
+      button {
+        cursor: pointer;
+        font: inherit;
+        font-weight: 600;
         border-radius: 6px;
+        padding: 8px 10px;
+        border: 1px solid #1f5fbf;
+        background: #1f5fbf;
+        color: #fff;
+      }
+      button.secondary { border-color: #667085; background: #667085; }
+      button.ghost { border-color: #c8d0d9; background: #fff; color: #344054; }
+      .btn-block { width: 100%; min-height: 36px; margin-top: 10px; }
+      .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+      .btn-row button { flex: 1 1 auto; }
+
+      .detail > summary {
+        cursor: pointer;
+        margin: 10px 0 4px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #1f5fbf;
+      }
+
+      /* Result cards */
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 10px;
+        margin-top: 12px;
+      }
+      .card {
+        border: 1px solid #d7dce2;
+        border-radius: 8px;
         background: #fff;
-        padding: 8px;
-        color: #475467;
+        padding: 10px;
+      }
+      .card-title { font-weight: 700; margin-bottom: 6px; }
+      .card-meta { color: #475467; font-size: 12px; line-height: 1.55; }
+      .card-meta a { color: #1f5fbf; }
+      .card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+      .card-actions button {
+        flex: 1 1 auto;
+        min-width: 64px;
+        padding: 6px 8px;
         font-size: 12px;
+        border-color: #c8d0d9;
+        background: #f1f4f8;
+        color: #1f3a66;
       }
 
-      .result-list {
-        margin-top: 10px;
-      }
-
-      .result-item {
-        margin-top: 8px;
-        border-top: 1px solid #edf0f3;
-        padding-top: 8px;
-      }
-
-      .result-title {
-        font-weight: 700;
-      }
-
-      .result-meta {
-        color: #667085;
-        font-size: 12px;
-        line-height: 1.5;
-      }
+      .empty { color: #667085; font-size: 12px; }
+      .display-row { font-size: 12px; color: #475467; margin: 6px 0; }
+      .display-row b { color: #202124; }
     </style>
   </head>
   <body>
@@ -137,398 +174,435 @@
       <h1>PartsInventory</h1>
       <div class="status" id="status">준비됨</div>
 
-      <section>
-        <h2>부품 검색</h2>
-        <input id="partSearchKeyword" placeholder="부품명, 위치, 값, 패키지, 제조사">
-        <button type="button" onclick="searchParts()">검색</button>
-        <div class="result-list" id="partResults"></div>
-      </section>
+      <div class="tabs">
+        <button type="button" class="tab-btn active" id="tabbtn-quick" onclick="showTab('quick')">빠른 검색</button>
+        <button type="button" class="tab-btn" id="tabbtn-add" onclick="showTab('add')">부품 추가</button>
+        <button type="button" class="tab-btn" id="tabbtn-edit" onclick="showTab('edit')">부품 수정</button>
+        <button type="button" class="tab-btn" id="tabbtn-pcb" onclick="showTab('pcb')">PCB/프로젝트</button>
+        <button type="button" class="tab-btn" id="tabbtn-stock" onclick="showTab('stock')">재고 확인</button>
+      </div>
 
-      <section>
-        <h2>새 부품 추가</h2>
-        <label>부품명</label>
-        <input id="partName">
-        <label>별칭</label>
-        <input id="partAlias">
-        <div class="row">
-          <div>
-            <label>관리 등급</label>
-            <select id="trackLevel">
-              <option>A</option>
-              <option selected>B</option>
-              <option>C</option>
-            </select>
+      <!-- ===== 빠른 검색 ===== -->
+      <div class="tab-panel active" id="tab-quick">
+        <section>
+          <h2>빠른 검색</h2>
+          <label>검색어 (부품명, 위치, 값, 패키지, 제조사, 인터페이스 등)</label>
+          <input id="partSearchKeyword" placeholder="예: INA216P, 1-A, 0805, I2C" onkeydown="if(event.key==='Enter'){searchPartsUI();}">
+          <div class="btn-row">
+            <button type="button" onclick="searchPartsUI()">검색</button>
+            <button type="button" class="ghost" onclick="resetPartSearch()">초기화</button>
           </div>
-          <div>
-            <label>수량 상태</label>
-            <select id="quantityLevel">
-              <option>없음</option>
-              <option>소량</option>
-              <option>보통</option>
-              <option>충분</option>
-              <option selected>미확인</option>
-            </select>
-          </div>
-        </div>
-        <div class="row">
-          <div>
-            <label>수량</label>
-            <input id="quantity" type="number">
-          </div>
-          <div>
-            <label>단위</label>
-            <input id="unit" value="pcs">
-          </div>
-        </div>
-        <label>보관 위치</label>
-        <input id="location" placeholder="예: 1-A, 2-C, 10-D">
-        <div class="row">
-          <div>
-            <label>대분류</label>
-            <input id="categoryLarge">
-          </div>
-          <div>
-            <label>중분류</label>
-            <input id="categoryMedium">
-          </div>
-        </div>
-        <label>소분류</label>
-        <input id="categorySmall">
-        <div class="row">
-          <div>
-            <label>제조사</label>
-            <input id="manufacturer">
-          </div>
-          <div>
-            <label>패키지</label>
-            <input id="packageName">
-          </div>
-        </div>
-        <div class="row">
-          <div>
-            <label>실장 방식</label>
-            <input id="mountingType">
-          </div>
-          <div>
-            <label>값</label>
-            <input id="value">
-          </div>
-        </div>
-        <label>스펙</label>
-        <input id="spec">
-        <div class="row">
-          <div>
-            <label>전압</label>
-            <input id="voltage">
-          </div>
-          <div>
-            <label>전류</label>
-            <input id="current">
-          </div>
-        </div>
-        <div class="row">
-          <div>
-            <label>전력</label>
-            <input id="power">
-          </div>
-          <div>
-            <label>오차(tolerance)</label>
-            <input id="tolerance">
-          </div>
-        </div>
-        <label>인터페이스</label>
-        <input id="partInterface" placeholder="예: I2C, SPI, UART, USB">
-        <label>데이터시트 URL</label>
-        <input id="datasheetUrl" type="url" placeholder="https://...">
-        <label>구매 URL</label>
-        <input id="purchaseUrl" type="url" placeholder="https://...">
-        <div class="row">
-          <div>
-            <label>공급처</label>
-            <input id="supplier">
-          </div>
-          <div>
-            <label>참고 가격</label>
-            <input id="price">
-          </div>
-        </div>
-        <label>설명</label>
-        <textarea id="description"></textarea>
-        <label>메모</label>
-        <textarea id="partMemo"></textarea>
-        <button type="button" onclick="addPart()">부품 추가</button>
-      </section>
+          <div class="cards" id="partResults"></div>
+        </section>
+      </div>
 
-      <section>
-        <h2>부품 수정</h2>
-        <div class="result-meta">빈 칸은 기존 값을 유지합니다. part_id만 필수입니다.</div>
-        <label>part_id</label>
-        <input id="editPartId" placeholder="P000001">
-        <label>부품명</label>
-        <input id="editPartName">
-        <label>별칭</label>
-        <input id="editPartAlias">
-        <div class="row">
-          <div>
-            <label>관리 등급</label>
-            <select id="editTrackLevel">
-              <option value="">(유지)</option>
-              <option>A</option>
-              <option>B</option>
-              <option>C</option>
-            </select>
+      <!-- ===== 부품 추가 ===== -->
+      <div class="tab-panel" id="tab-add">
+        <section>
+          <h2>부품 추가</h2>
+          <h3>기본 정보</h3>
+          <label>부품명 *</label>
+          <input id="partName">
+          <label>별칭</label>
+          <input id="partAlias">
+          <div class="grid2">
+            <div>
+              <label>관리 등급</label>
+              <select id="trackLevel">
+                <option>A</option>
+                <option selected>B</option>
+                <option>C</option>
+              </select>
+            </div>
+            <div>
+              <label>수량 상태</label>
+              <select id="quantityLevel">
+                <option>없음</option>
+                <option>소량</option>
+                <option>보통</option>
+                <option>충분</option>
+                <option selected>미확인</option>
+              </select>
+            </div>
+            <div>
+              <label>수량</label>
+              <input id="quantity" type="number">
+            </div>
+            <div>
+              <label>단위</label>
+              <input id="unit" value="pcs">
+            </div>
           </div>
-          <div>
-            <label>단위</label>
-            <input id="editUnit">
+          <label>보관 위치</label>
+          <input id="location" placeholder="예: 1-A, 2-C, 10-D">
+          <div class="grid2">
+            <div>
+              <label>대분류</label>
+              <input id="categoryLarge">
+            </div>
+            <div>
+              <label>중분류</label>
+              <input id="categoryMedium">
+            </div>
+            <div>
+              <label>소분류</label>
+              <input id="categorySmall">
+            </div>
+            <div>
+              <label>제조사</label>
+              <input id="manufacturer">
+            </div>
+            <div>
+              <label>패키지</label>
+              <input id="packageName">
+            </div>
+            <div>
+              <label>스펙</label>
+              <input id="spec">
+            </div>
           </div>
-        </div>
-        <label>보관 위치</label>
-        <input id="editLocation" placeholder="예: 1-A, 2-C, 10-D">
-        <div class="row">
-          <div>
-            <label>수량</label>
-            <input id="editQuantity" type="number">
-          </div>
-          <div>
-            <label>수량 상태</label>
-            <select id="editQuantityLevel">
-              <option value="">(유지)</option>
-              <option>없음</option>
-              <option>소량</option>
-              <option>보통</option>
-              <option>충분</option>
-              <option>미확인</option>
-            </select>
-          </div>
-        </div>
-        <div class="row">
-          <div>
-            <label>대분류</label>
-            <input id="editCategoryLarge">
-          </div>
-          <div>
-            <label>중분류</label>
-            <input id="editCategoryMedium">
-          </div>
-        </div>
-        <label>소분류</label>
-        <input id="editCategorySmall">
-        <div class="row">
-          <div>
-            <label>제조사</label>
-            <input id="editManufacturer">
-          </div>
-          <div>
-            <label>패키지</label>
-            <input id="editPackage">
-          </div>
-        </div>
-        <div class="row">
-          <div>
-            <label>실장 방식</label>
-            <input id="editMountingType">
-          </div>
-          <div>
-            <label>값</label>
-            <input id="editValue">
-          </div>
-        </div>
-        <label>스펙</label>
-        <input id="editSpec">
-        <div class="row">
-          <div>
-            <label>전압</label>
-            <input id="editVoltage">
-          </div>
-          <div>
-            <label>전류</label>
-            <input id="editCurrent">
-          </div>
-        </div>
-        <div class="row">
-          <div>
-            <label>전력</label>
-            <input id="editPower">
-          </div>
-          <div>
-            <label>오차(tolerance)</label>
-            <input id="editTolerance">
-          </div>
-        </div>
-        <label>인터페이스</label>
-        <input id="editInterface">
-        <label>데이터시트 URL</label>
-        <input id="editDatasheetUrl" type="url">
-        <label>구매 URL</label>
-        <input id="editPurchaseUrl" type="url">
-        <div class="row">
-          <div>
-            <label>공급처</label>
-            <input id="editSupplier">
-          </div>
-          <div>
-            <label>참고 가격</label>
-            <input id="editPrice">
-          </div>
-        </div>
-        <label>설명</label>
-        <textarea id="editDescription"></textarea>
-        <label>메모</label>
-        <textarea id="editPartMemo"></textarea>
-        <label>활성 상태</label>
-        <select id="editActive">
-          <option value="">(유지)</option>
-          <option value="true">활성(TRUE)</option>
-          <option value="false">비활성(FALSE)</option>
-        </select>
-        <button class="secondary" type="button" onclick="updatePart()">부품 수정</button>
-      </section>
+          <label>메모</label>
+          <textarea id="partMemo"></textarea>
 
-      <section>
-        <h2>PCB 검색</h2>
-        <input id="pcbSearchKeyword" placeholder="프로젝트명, PCB명, 버전, 제조사">
-        <button type="button" onclick="searchPcbs()">검색</button>
-        <div class="result-list" id="pcbResults"></div>
-      </section>
+          <details class="detail">
+            <summary>상세 정보 (펼치기/접기)</summary>
+            <div class="grid2">
+              <div>
+                <label>실장 방식</label>
+                <input id="mountingType">
+              </div>
+              <div>
+                <label>값(value)</label>
+                <input id="value">
+              </div>
+              <div>
+                <label>전압</label>
+                <input id="voltage">
+              </div>
+              <div>
+                <label>전류</label>
+                <input id="current">
+              </div>
+              <div>
+                <label>전력</label>
+                <input id="power">
+              </div>
+              <div>
+                <label>오차(tolerance)</label>
+                <input id="tolerance">
+              </div>
+            </div>
+            <label>인터페이스</label>
+            <input id="partInterface" placeholder="예: I2C, SPI, UART, USB">
+            <label>데이터시트 URL</label>
+            <input id="datasheetUrl" type="url" placeholder="https://...">
+            <label>구매 URL</label>
+            <input id="purchaseUrl" type="url" placeholder="https://...">
+            <div class="grid2">
+              <div>
+                <label>공급처</label>
+                <input id="supplier">
+              </div>
+              <div>
+                <label>참고 가격</label>
+                <input id="price">
+              </div>
+            </div>
+            <label>설명</label>
+            <textarea id="description"></textarea>
+          </details>
 
-      <section>
-        <h2>PCB 추가</h2>
-        <label>프로젝트명</label>
-        <input id="projectName">
-        <label>PCB명</label>
-        <input id="pcbName">
-        <div class="row">
-          <div>
-            <label>버전</label>
-            <input id="pcbVersion">
+          <div class="btn-row">
+            <button type="button" onclick="addPart()">부품 추가</button>
+            <button type="button" class="ghost" onclick="resetAddForm()">폼 초기화</button>
           </div>
-          <div>
-            <label>제조일</label>
-            <input id="pcbDate" type="date">
-          </div>
-        </div>
-        <label>제조사</label>
-        <input id="pcbManufacturer">
-        <label>용도</label>
-        <input id="pcbPurpose">
-        <label>메모</label>
-        <textarea id="pcbMemo"></textarea>
-        <button type="button" onclick="addPcb()">PCB 추가</button>
-      </section>
+        </section>
+      </div>
 
-      <section>
-        <h2>PCB 수정</h2>
-        <div class="result-meta">빈 칸은 기존 값을 유지합니다. pcb_id만 필수입니다.</div>
-        <label>pcb_id</label>
-        <input id="editPcbId" placeholder="PCB000001">
-        <label>프로젝트명</label>
-        <input id="editProjectName">
-        <label>PCB명</label>
-        <input id="editPcbName">
-        <div class="row">
-          <div>
-            <label>버전</label>
-            <input id="editPcbVersion">
+      <!-- ===== 부품 수정 ===== -->
+      <div class="tab-panel" id="tab-edit">
+        <section>
+          <h2>부품 수정</h2>
+          <div class="empty">빠른 검색 결과의 [수정] 버튼으로 자동 입력됩니다. 빈 칸은 기존 값을 유지합니다. part_id만 필수입니다.</div>
+          <label>part_id *</label>
+          <input id="editPartId" placeholder="P000001">
+          <label>부품명</label>
+          <input id="editPartName">
+          <label>별칭</label>
+          <input id="editPartAlias">
+          <div class="grid2">
+            <div>
+              <label>관리 등급</label>
+              <select id="editTrackLevel">
+                <option value="">(유지)</option>
+                <option>A</option>
+                <option>B</option>
+                <option>C</option>
+              </select>
+            </div>
+            <div>
+              <label>수량 상태</label>
+              <select id="editQuantityLevel">
+                <option value="">(유지)</option>
+                <option>없음</option>
+                <option>소량</option>
+                <option>보통</option>
+                <option>충분</option>
+                <option>미확인</option>
+              </select>
+            </div>
+            <div>
+              <label>수량</label>
+              <input id="editQuantity" type="number">
+            </div>
+            <div>
+              <label>단위</label>
+              <input id="editUnit">
+            </div>
           </div>
-          <div>
-            <label>제조일</label>
-            <input id="editPcbDate" type="date">
+          <label>보관 위치</label>
+          <input id="editLocation" placeholder="예: 1-A, 2-C, 10-D">
+          <div class="grid2">
+            <div>
+              <label>대분류</label>
+              <input id="editCategoryLarge">
+            </div>
+            <div>
+              <label>중분류</label>
+              <input id="editCategoryMedium">
+            </div>
+            <div>
+              <label>소분류</label>
+              <input id="editCategorySmall">
+            </div>
+            <div>
+              <label>제조사</label>
+              <input id="editManufacturer">
+            </div>
+            <div>
+              <label>패키지</label>
+              <input id="editPackage">
+            </div>
+            <div>
+              <label>실장 방식</label>
+              <input id="editMountingType">
+            </div>
+            <div>
+              <label>값(value)</label>
+              <input id="editValue">
+            </div>
+            <div>
+              <label>스펙</label>
+              <input id="editSpec">
+            </div>
+            <div>
+              <label>전압</label>
+              <input id="editVoltage">
+            </div>
+            <div>
+              <label>전류</label>
+              <input id="editCurrent">
+            </div>
+            <div>
+              <label>전력</label>
+              <input id="editPower">
+            </div>
+            <div>
+              <label>오차(tolerance)</label>
+              <input id="editTolerance">
+            </div>
           </div>
-        </div>
-        <label>제조사</label>
-        <input id="editPcbManufacturer">
-        <label>용도</label>
-        <input id="editPcbPurpose">
-        <label>설명</label>
-        <textarea id="editPcbDescription"></textarea>
-        <label>메모</label>
-        <textarea id="editPcbMemo"></textarea>
-        <label>활성 상태</label>
-        <select id="editPcbActive">
-          <option value="">(유지)</option>
-          <option value="true">활성(TRUE)</option>
-          <option value="false">비활성(FALSE)</option>
-        </select>
-        <button class="secondary" type="button" onclick="updatePcb()">PCB 수정</button>
-      </section>
+          <label>인터페이스</label>
+          <input id="editInterface">
+          <label>데이터시트 URL</label>
+          <input id="editDatasheetUrl" type="url">
+          <label>구매 URL</label>
+          <input id="editPurchaseUrl" type="url">
+          <div class="grid2">
+            <div>
+              <label>공급처</label>
+              <input id="editSupplier">
+            </div>
+            <div>
+              <label>참고 가격</label>
+              <input id="editPrice">
+            </div>
+          </div>
+          <label>설명</label>
+          <textarea id="editDescription"></textarea>
+          <label>메모</label>
+          <textarea id="editPartMemo"></textarea>
+          <label>활성 상태</label>
+          <select id="editActive">
+            <option value="">(유지)</option>
+            <option value="true">활성(TRUE)</option>
+            <option value="false">비활성(FALSE)</option>
+          </select>
+          <button class="btn-block secondary" type="button" onclick="updatePart()">부품 수정</button>
+        </section>
+      </div>
 
-      <section>
-        <h2>부품-PCB 연결</h2>
-        <div class="row">
-          <div>
-            <label>part_id</label>
-            <input id="linkPartId" placeholder="P000001">
+      <!-- ===== PCB / 프로젝트 ===== -->
+      <div class="tab-panel" id="tab-pcb">
+        <section>
+          <h2>PCB / 프로젝트 검색</h2>
+          <label>검색어 (프로젝트명, PCB명, 버전, 제조사, 용도)</label>
+          <input id="pcbSearchKeyword" placeholder="예: 프로젝트명, PCB명" onkeydown="if(event.key==='Enter'){searchPcbsUI();}">
+          <div class="btn-row">
+            <button type="button" onclick="searchPcbsUI()">검색</button>
+            <button type="button" class="ghost" onclick="resetPcbSearch()">초기화</button>
           </div>
-          <div>
-            <label>pcb_id</label>
-            <input id="linkPcbId" placeholder="PCB000001">
-          </div>
-        </div>
-        <div class="row">
-          <div>
-            <label>RefDes</label>
-            <input id="refdes" placeholder="R1, C3, U2">
-          </div>
-          <div>
-            <label>사용 수량</label>
-            <input id="usedQty" type="number">
-          </div>
-        </div>
-        <label>메모</label>
-        <textarea id="linkMemo"></textarea>
-        <button type="button" onclick="addPartPcbLink()">연결 추가</button>
-      </section>
+          <div class="cards" id="pcbResults"></div>
+        </section>
 
-      <section>
-        <h2>재고 확인/보정</h2>
-        <label>part_id</label>
-        <input id="stockPartId" placeholder="P000001">
-        <div class="row">
-          <div>
-            <label>새 수량</label>
-            <input id="newQuantity" type="number">
+        <section>
+          <h2>PCB 추가</h2>
+          <label>프로젝트명 *</label>
+          <input id="projectName">
+          <label>PCB명 *</label>
+          <input id="pcbName">
+          <div class="grid2">
+            <div>
+              <label>버전</label>
+              <input id="pcbVersion">
+            </div>
+            <div>
+              <label>제조일</label>
+              <input id="pcbDate" type="date">
+            </div>
           </div>
-          <div>
-            <label>새 수량 상태</label>
-            <select id="newQuantityLevel">
-              <option>없음</option>
-              <option>소량</option>
-              <option>보통</option>
-              <option>충분</option>
-              <option selected>미확인</option>
-            </select>
+          <label>제조사</label>
+          <input id="pcbManufacturer">
+          <label>용도</label>
+          <input id="pcbPurpose">
+          <label>메모</label>
+          <textarea id="pcbMemo"></textarea>
+          <button type="button" class="btn-block" onclick="addPcb()">PCB 추가</button>
+        </section>
+
+        <section>
+          <h2>PCB 수정</h2>
+          <div class="empty">검색 결과의 [수정] 버튼으로 자동 입력됩니다. pcb_id만 필수입니다.</div>
+          <label>pcb_id *</label>
+          <input id="editPcbId" placeholder="PCB000001">
+          <label>프로젝트명</label>
+          <input id="editProjectName">
+          <label>PCB명</label>
+          <input id="editPcbName">
+          <div class="grid2">
+            <div>
+              <label>버전</label>
+              <input id="editPcbVersion">
+            </div>
+            <div>
+              <label>제조일</label>
+              <input id="editPcbDate" type="date">
+            </div>
           </div>
-        </div>
-        <label>보관 위치</label>
-        <input id="stockLocation" placeholder="예: 1-A, 2-C, 10-D">
-        <label>사유</label>
-        <input id="stockReason" value="실사/확인/보정">
-        <label>확인자</label>
-        <input id="checkedBy">
-        <label>메모</label>
-        <textarea id="stockMemo"></textarea>
-        <button type="button" onclick="updateStockCheck()">재고 기록</button>
-      </section>
+          <label>제조사</label>
+          <input id="editPcbManufacturer">
+          <label>용도</label>
+          <input id="editPcbPurpose">
+          <label>설명</label>
+          <textarea id="editPcbDescription"></textarea>
+          <label>메모</label>
+          <textarea id="editPcbMemo"></textarea>
+          <label>활성 상태</label>
+          <select id="editPcbActive">
+            <option value="">(유지)</option>
+            <option value="true">활성(TRUE)</option>
+            <option value="false">비활성(FALSE)</option>
+          </select>
+          <button type="button" class="btn-block secondary" onclick="updatePcb()">PCB 수정</button>
+        </section>
+
+        <section>
+          <h2>부품-PCB 연결</h2>
+          <div class="empty">빠른 검색의 [PCB연결] 또는 PCB 결과의 [부품연결] 버튼으로 자동 입력됩니다.</div>
+          <div class="grid2">
+            <div>
+              <label>part_id *</label>
+              <input id="linkPartId" placeholder="P000001">
+            </div>
+            <div>
+              <label>pcb_id *</label>
+              <input id="linkPcbId" placeholder="PCB000001">
+            </div>
+            <div>
+              <label>RefDes</label>
+              <input id="refdes" placeholder="R1, C3, U2">
+            </div>
+            <div>
+              <label>사용 수량</label>
+              <input id="usedQty" type="number">
+            </div>
+          </div>
+          <label>메모</label>
+          <textarea id="linkMemo"></textarea>
+          <button type="button" class="btn-block" onclick="addPartPcbLink()">연결 추가</button>
+        </section>
+      </div>
+
+      <!-- ===== 재고 확인 ===== -->
+      <div class="tab-panel" id="tab-stock">
+        <section>
+          <h2>재고 확인 / 보정</h2>
+          <div class="empty">빠른 검색 결과의 [재고확인] 버튼으로 자동 입력됩니다.</div>
+          <label>part_id *</label>
+          <input id="stockPartId" placeholder="P000001">
+          <div class="display-row">부품명: <b id="stockPartName">-</b></div>
+          <div class="display-row">기존 수량: <b id="stockOldQuantity">-</b> / 기존 상태: <b id="stockOldQuantityLevel">-</b></div>
+          <div class="grid2">
+            <div>
+              <label>새 수량</label>
+              <input id="newQuantity" type="number">
+            </div>
+            <div>
+              <label>새 수량 상태</label>
+              <select id="newQuantityLevel">
+                <option>없음</option>
+                <option>소량</option>
+                <option>보통</option>
+                <option>충분</option>
+                <option selected>미확인</option>
+              </select>
+            </div>
+          </div>
+          <label>보관 위치</label>
+          <input id="stockLocation" placeholder="예: 1-A, 2-C, 10-D">
+          <label>사유</label>
+          <input id="stockReason" value="실사/확인/보정">
+          <label>확인자</label>
+          <input id="checkedBy">
+          <label>메모</label>
+          <textarea id="stockMemo"></textarea>
+          <button type="button" class="btn-block" onclick="updateStockCheck()">재고 기록</button>
+        </section>
+      </div>
     </main>
 
     <script>
-      // Apps Script HTML Service 사이드바에서 안정적으로 동작하도록
-      // 보수적인(ES5) 문법으로 작성했습니다. (arrow/template literal 미사용)
+      // Apps Script HTML Service(Sidebar + Web App)에서 안정적으로 동작하도록
+      // 보수적인(ES5) 문법으로 작성. onclick 대상 함수는 window에 명시 등록한다.
+
+      var lastPartResults = {};
+      var lastPcbResults = {};
 
       function setStatus(message) {
         var el = document.getElementById('status');
-        if (el) {
-          el.textContent = message;
-        }
+        if (el) { el.textContent = message; }
       }
 
       function safeStringify(value) {
-        try {
-          return JSON.stringify(value);
-        } catch (e) {
-          return String(value);
+        try { return JSON.stringify(value); } catch (e) { return String(value); }
+      }
+
+      function parseResult(raw) {
+        if (raw === null || raw === undefined) { return null; }
+        if (typeof raw === 'string') {
+          try { return JSON.parse(raw); } catch (e) { return null; }
         }
+        return raw;
       }
 
       function fieldValue(id) {
@@ -536,18 +610,65 @@
         return el ? String(el.value).trim() : '';
       }
 
-      function parseResult(raw) {
-        if (raw === null || raw === undefined) {
-          return null;
+      function setField(id, value) {
+        var el = document.getElementById(id);
+        if (el) { el.value = (value === undefined || value === null) ? '' : value; }
+      }
+
+      function setText(id, value) {
+        var el = document.getElementById(id);
+        if (el) {
+          var text = (value === undefined || value === null || value === '') ? '-' : String(value);
+          el.textContent = text;
         }
-        if (typeof raw === 'string') {
-          try {
-            return JSON.parse(raw);
-          } catch (e) {
-            return null;
-          }
+      }
+
+      function activeToSelect(value) {
+        if (value === false) { return 'false'; }
+        if (typeof value === 'string' && value.toUpperCase() === 'FALSE') { return 'false'; }
+        if (value === '' || value === undefined || value === null) { return ''; }
+        return 'true';
+      }
+
+      function escapeHtml(value) {
+        return String(value === undefined || value === null ? '' : value)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function filterJoin(pieces, separator) {
+        var out = [];
+        for (var i = 0; i < pieces.length; i++) {
+          if (pieces[i]) { out.push(pieces[i]); }
         }
-        return raw;
+        return out.join(separator);
+      }
+
+      function labelValue(label, value) {
+        var text = String(value === undefined || value === null ? '' : value).trim();
+        return text ? escapeHtml(label) + ': ' + escapeHtml(text) : '';
+      }
+
+      function linkHtml(label, url) {
+        var text = String(url === undefined || url === null ? '' : url).trim();
+        if (!text || !/^https?:\/\//i.test(text)) { return ''; }
+        return '<a href="' + escapeHtml(text) + '" target="_blank" rel="noopener">' + escapeHtml(label) + '</a>';
+      }
+
+      function showTab(name) {
+        var panels = document.querySelectorAll('.tab-panel');
+        for (var i = 0; i < panels.length; i++) { panels[i].classList.remove('active'); }
+        var panel = document.getElementById('tab-' + name);
+        if (panel) { panel.classList.add('active'); }
+
+        var btns = document.querySelectorAll('.tab-btn');
+        for (var j = 0; j < btns.length; j++) { btns[j].classList.remove('active'); }
+        var btn = document.getElementById('tabbtn-' + name);
+        if (btn) { btn.classList.add('active'); }
+        window.scrollTo(0, 0);
       }
 
       function runServer(functionName, payload, onSuccess) {
@@ -564,9 +685,7 @@
               return;
             }
             setStatus(result.message);
-            if (onSuccess) {
-              onSuccess(result.data);
-            }
+            if (onSuccess) { onSuccess(result.data); }
           })
           .withFailureHandler(function (error) {
             var message = error && error.message ? error.message : safeStringify(error);
@@ -580,48 +699,32 @@
         }
       }
 
-      function escapeHtml(value) {
-        return String(value === undefined || value === null ? '' : value)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#039;');
+      /* ===== 빠른 검색 ===== */
+
+      function searchPartsUI() {
+        runServer('searchParts', fieldValue('partSearchKeyword'), renderPartResults);
       }
 
-      function filterJoin(pieces, separator) {
-        var out = [];
-        for (var i = 0; i < pieces.length; i++) {
-          if (pieces[i]) {
-            out.push(pieces[i]);
-          }
-        }
-        return out.join(separator);
-      }
-
-      function labelValue(label, value) {
-        var text = String(value === undefined || value === null ? '' : value).trim();
-        return text ? escapeHtml(label) + ': ' + escapeHtml(text) : '';
-      }
-
-      function linkHtml(label, url) {
-        var text = String(url === undefined || url === null ? '' : url).trim();
-        if (!text || !/^https?:\/\//i.test(text)) {
-          return '';
-        }
-        return '<a href="' + escapeHtml(text) + '" target="_blank" rel="noopener">' + escapeHtml(label) + '</a>';
+      function resetPartSearch() {
+        setField('partSearchKeyword', '');
+        document.getElementById('partResults').innerHTML = '';
+        lastPartResults = {};
+        setStatus('검색을 초기화했습니다.');
       }
 
       function renderPartResults(parts) {
+        lastPartResults = {};
         var target = document.getElementById('partResults');
         if (!parts || parts.length === 0) {
-          target.innerHTML = '<div class="result-meta">검색 결과가 없습니다.</div>';
+          target.innerHTML = '<div class="empty">검색 결과가 없습니다.</div>';
           return;
         }
 
         var html = '';
         for (var i = 0; i < parts.length; i++) {
           var part = parts[i];
+          lastPartResults[part.part_id] = part;
+
           var used = part.used_pcbs || [];
           var usagePieces = [];
           for (var j = 0; j < used.length; j++) {
@@ -630,65 +733,105 @@
           }
           var usage = usagePieces.join('<br>');
 
-          var specLine = filterJoin([
+          var meta = [];
+          meta.push('위치: ' + escapeHtml(part.location || '-')
+            + ' / 상태: ' + escapeHtml(part.quantity_level || '-')
+            + ' / 수량: ' + escapeHtml(part.quantity) + ' ' + escapeHtml(part.unit));
+
+          var category = filterJoin([escapeHtml(part.category_large), escapeHtml(part.category_medium), escapeHtml(part.category_small)], ' &gt; ');
+          if (category) { meta.push('분류: ' + category); }
+
+          var specRow = filterJoin([
             labelValue('제조사', part.manufacturer),
             labelValue('패키지', part['package']),
-            labelValue('인터페이스', part['interface']),
-            labelValue('스펙', part.spec)
+            labelValue('인터페이스', part['interface'])
           ], ' / ');
+          if (specRow) { meta.push(specRow); }
+
+          if (part.spec) { meta.push(labelValue('스펙', part.spec)); }
+          if (part.memo) { meta.push(labelValue('메모', part.memo)); }
 
           var links = filterJoin([
             linkHtml('데이터시트', part.datasheet_url),
             linkHtml('구매', part.purchase_url)
           ], ' &middot; ');
+          if (links) { meta.push(links); }
 
-          html += '<div class="result-item">'
-            + '<div class="result-title">' + escapeHtml(part.part_id) + ' ' + escapeHtml(part.part_name) + '</div>'
-            + '<div class="result-meta">'
-            + '위치: ' + escapeHtml(part.location) + ' / 상태: ' + escapeHtml(part.quantity_level)
-            + ' / 수량: ' + escapeHtml(part.quantity) + ' ' + escapeHtml(part.unit) + '<br>'
-            + '분류: ' + escapeHtml(part.category_large) + ' &gt; ' + escapeHtml(part.category_medium) + ' &gt; ' + escapeHtml(part.category_small)
-            + (specLine ? '<br>' + specLine : '')
-            + (links ? '<br>' + links : '')
-            + '<br>사용 PCB: ' + (usage || '-')
+          meta.push('사용 PCB: ' + (usage || '-'));
+
+          var id = escapeHtml(part.part_id);
+          html += '<div class="card">'
+            + '<div class="card-title">' + id + ' &middot; ' + escapeHtml(part.part_name) + '</div>'
+            + '<div class="card-meta">' + meta.join('<br>') + '</div>'
+            + '<div class="card-actions">'
+            + '<button type="button" data-action="edit" data-id="' + id + '">수정</button>'
+            + '<button type="button" data-action="stock" data-id="' + id + '">재고확인</button>'
+            + '<button type="button" data-action="link" data-id="' + id + '">PCB연결</button>'
             + '</div></div>';
         }
         target.innerHTML = html;
       }
 
-      function renderPcbResults(pcbs) {
-        var target = document.getElementById('pcbResults');
-        if (!pcbs || pcbs.length === 0) {
-          target.innerHTML = '<div class="result-meta">검색 결과가 없습니다.</div>';
-          return;
-        }
+      /* ===== 카드 버튼 동작 (부품) ===== */
 
-        var html = '';
-        for (var i = 0; i < pcbs.length; i++) {
-          var pcb = pcbs[i];
-          var used = pcb.used_parts || [];
-          var partPieces = [];
-          for (var j = 0; j < used.length; j++) {
-            var link = used[j];
-            partPieces.push(escapeHtml(link.part_id) + ' ' + escapeHtml(link.part_name) + ' (' + escapeHtml(link.refdes) + ')');
-          }
-          var partsHtml = partPieces.join('<br>');
-          var version = pcb.pcb_version ? ' <span class="result-meta">v' + escapeHtml(pcb.pcb_version) + '</span>' : '';
-
-          html += '<div class="result-item">'
-            + '<div class="result-title">' + escapeHtml(pcb.pcb_id) + ' ' + escapeHtml(pcb.project_name) + ' / ' + escapeHtml(pcb.pcb_name) + version + '</div>'
-            + '<div class="result-meta">'
-            + '프로젝트: ' + escapeHtml(pcb.project_name) + ' / PCB: ' + escapeHtml(pcb.pcb_name) + ' / 버전: ' + (escapeHtml(pcb.pcb_version) || '-') + '<br>'
-            + '제조사: ' + (escapeHtml(pcb.manufacturer) || '-') + ' / 용도: ' + (escapeHtml(pcb.purpose) || '-') + '<br>'
-            + '사용 부품: ' + (partsHtml || '-')
-            + '</div></div>';
-        }
-        target.innerHTML = html;
+      function fillEditFromPart(id) {
+        var p = lastPartResults[id];
+        if (!p) { setStatus('부품 정보를 찾을 수 없습니다: ' + id); return; }
+        setField('editPartId', p.part_id);
+        setField('editPartName', p.part_name);
+        setField('editPartAlias', p.part_alias);
+        setField('editTrackLevel', p.track_level);
+        setField('editQuantity', p.quantity);
+        setField('editQuantityLevel', p.quantity_level);
+        setField('editUnit', p.unit);
+        setField('editLocation', p.location);
+        setField('editCategoryLarge', p.category_large);
+        setField('editCategoryMedium', p.category_medium);
+        setField('editCategorySmall', p.category_small);
+        setField('editManufacturer', p.manufacturer);
+        setField('editMountingType', p.mounting_type);
+        setField('editPackage', p['package']);
+        setField('editValue', p.value);
+        setField('editSpec', p.spec);
+        setField('editVoltage', p.voltage);
+        setField('editCurrent', p['current']);
+        setField('editPower', p.power);
+        setField('editTolerance', p.tolerance);
+        setField('editInterface', p['interface']);
+        setField('editDatasheetUrl', p.datasheet_url);
+        setField('editPurchaseUrl', p.purchase_url);
+        setField('editSupplier', p.supplier);
+        setField('editPrice', p.price);
+        setField('editDescription', p.description);
+        setField('editPartMemo', p.memo);
+        setField('editActive', activeToSelect(p.active));
+        showTab('edit');
+        setStatus('수정할 부품을 불러왔습니다: ' + p.part_id);
       }
 
-      function searchParts() {
-        runServer('searchParts', fieldValue('partSearchKeyword'), renderPartResults);
+      function fillStockFromPart(id) {
+        var p = lastPartResults[id];
+        if (!p) { setStatus('부품 정보를 찾을 수 없습니다: ' + id); return; }
+        setField('stockPartId', p.part_id);
+        setText('stockPartName', p.part_name);
+        setText('stockOldQuantity', p.quantity);
+        setText('stockOldQuantityLevel', p.quantity_level);
+        setField('newQuantity', p.quantity);
+        setField('newQuantityLevel', p.quantity_level || '미확인');
+        setField('stockLocation', p.location);
+        showTab('stock');
+        setStatus('재고 확인할 부품을 불러왔습니다: ' + p.part_id);
       }
+
+      function fillLinkFromPart(id) {
+        var p = lastPartResults[id];
+        if (!p) { setStatus('부품 정보를 찾을 수 없습니다: ' + id); return; }
+        setField('linkPartId', p.part_id);
+        showTab('pcb');
+        setStatus('PCB 연결할 부품을 불러왔습니다: ' + p.part_id);
+      }
+
+      /* ===== 부품 추가 ===== */
 
       function addPart() {
         setStatus('부품 추가 버튼 클릭됨');
@@ -722,9 +865,24 @@
         }, function (data) {
           if (data && data.part_id) {
             setStatus('부품을 추가했습니다. (' + data.part_id + ')');
+            setField('partSearchKeyword', data.part_id);
+            resetAddForm();
           }
         });
       }
+
+      function resetAddForm() {
+        var ids = ['partName', 'partAlias', 'quantity', 'location', 'categoryLarge',
+          'categoryMedium', 'categorySmall', 'manufacturer', 'packageName', 'spec', 'partMemo',
+          'mountingType', 'value', 'voltage', 'current', 'power', 'tolerance', 'partInterface',
+          'datasheetUrl', 'purchaseUrl', 'supplier', 'price', 'description'];
+        for (var i = 0; i < ids.length; i++) { setField(ids[i], ''); }
+        setField('trackLevel', 'B');
+        setField('quantityLevel', '미확인');
+        setField('unit', 'pcs');
+      }
+
+      /* ===== 부품 수정 ===== */
 
       function updatePart() {
         runServer('updatePart', {
@@ -759,8 +917,81 @@
         });
       }
 
-      function searchPcbs() {
+      /* ===== PCB / 프로젝트 ===== */
+
+      function searchPcbsUI() {
         runServer('searchPcbs', fieldValue('pcbSearchKeyword'), renderPcbResults);
+      }
+
+      function resetPcbSearch() {
+        setField('pcbSearchKeyword', '');
+        document.getElementById('pcbResults').innerHTML = '';
+        lastPcbResults = {};
+        setStatus('PCB 검색을 초기화했습니다.');
+      }
+
+      function renderPcbResults(pcbs) {
+        lastPcbResults = {};
+        var target = document.getElementById('pcbResults');
+        if (!pcbs || pcbs.length === 0) {
+          target.innerHTML = '<div class="empty">검색 결과가 없습니다.</div>';
+          return;
+        }
+
+        var html = '';
+        for (var i = 0; i < pcbs.length; i++) {
+          var pcb = pcbs[i];
+          lastPcbResults[pcb.pcb_id] = pcb;
+
+          var used = pcb.used_parts || [];
+          var partPieces = [];
+          for (var j = 0; j < used.length; j++) {
+            var link = used[j];
+            partPieces.push(escapeHtml(link.part_id) + ' ' + escapeHtml(link.part_name) + ' (' + escapeHtml(link.refdes) + ')');
+          }
+          var partsHtml = partPieces.join('<br>');
+
+          var meta = [];
+          meta.push('프로젝트: ' + escapeHtml(pcb.project_name || '-') + ' / PCB: ' + escapeHtml(pcb.pcb_name || '-'));
+          var line2 = filterJoin([labelValue('버전', pcb.pcb_version), labelValue('제조사', pcb.manufacturer)], ' / ');
+          if (line2) { meta.push(line2); }
+          if (pcb.purpose) { meta.push(labelValue('용도', pcb.purpose)); }
+          if (pcb.memo) { meta.push(labelValue('메모', pcb.memo)); }
+          meta.push('사용 부품: ' + (partsHtml || '-'));
+
+          var id = escapeHtml(pcb.pcb_id);
+          html += '<div class="card">'
+            + '<div class="card-title">' + id + ' &middot; ' + escapeHtml(pcb.project_name) + ' / ' + escapeHtml(pcb.pcb_name) + '</div>'
+            + '<div class="card-meta">' + meta.join('<br>') + '</div>'
+            + '<div class="card-actions">'
+            + '<button type="button" data-action="pcb-edit" data-id="' + id + '">수정</button>'
+            + '<button type="button" data-action="pcb-link" data-id="' + id + '">부품연결</button>'
+            + '</div></div>';
+        }
+        target.innerHTML = html;
+      }
+
+      function fillEditFromPcb(id) {
+        var p = lastPcbResults[id];
+        if (!p) { setStatus('PCB 정보를 찾을 수 없습니다: ' + id); return; }
+        setField('editPcbId', p.pcb_id);
+        setField('editProjectName', p.project_name);
+        setField('editPcbName', p.pcb_name);
+        setField('editPcbVersion', p.pcb_version);
+        setField('editPcbDate', p.pcb_date);
+        setField('editPcbManufacturer', p.manufacturer);
+        setField('editPcbPurpose', p.purpose);
+        setField('editPcbDescription', p.description);
+        setField('editPcbMemo', p.memo);
+        setField('editPcbActive', activeToSelect(p.active));
+        setStatus('수정할 PCB를 불러왔습니다: ' + p.pcb_id);
+      }
+
+      function fillLinkFromPcb(id) {
+        var p = lastPcbResults[id];
+        if (!p) { setStatus('PCB 정보를 찾을 수 없습니다: ' + id); return; }
+        setField('linkPcbId', p.pcb_id);
+        setStatus('부품 연결할 PCB를 불러왔습니다: ' + p.pcb_id);
       }
 
       function addPcb() {
@@ -772,6 +1003,10 @@
           manufacturer: fieldValue('pcbManufacturer'),
           purpose: fieldValue('pcbPurpose'),
           memo: fieldValue('pcbMemo')
+        }, function (data) {
+          if (data && data.pcb_id) {
+            setStatus('PCB를 추가했습니다. (' + data.pcb_id + ')');
+          }
         });
       }
 
@@ -797,8 +1032,14 @@
           refdes: fieldValue('refdes'),
           used_qty: fieldValue('usedQty'),
           memo: fieldValue('linkMemo')
+        }, function (data) {
+          if (data && data.link_id) {
+            setStatus('부품-PCB 연결을 추가했습니다. (' + data.link_id + ')');
+          }
         });
       }
+
+      /* ===== 재고 확인 ===== */
 
       function updateStockCheck() {
         runServer('updateStockCheck', {
@@ -809,16 +1050,48 @@
           reason: fieldValue('stockReason'),
           checked_by: fieldValue('checkedBy'),
           memo: fieldValue('stockMemo')
+        }, function (data) {
+          if (data && data.part) {
+            setText('stockOldQuantity', data.part.quantity);
+            setText('stockOldQuantityLevel', data.part.quantity_level);
+          }
         });
       }
 
-      // onclick 대상 함수를 전역(window)에 명시적으로 등록한다.
-      // 인라인 onclick="addPart()" 등이 항상 이 함수들을 찾을 수 있게 보장한다.
+      /* ===== 카드 버튼 이벤트 위임 ===== */
+
+      function bindCardActions(containerId) {
+        var container = document.getElementById(containerId);
+        if (!container) { return; }
+        container.addEventListener('click', function (event) {
+          var btn = event.target;
+          while (btn && btn !== container && !btn.getAttribute('data-action')) {
+            btn = btn.parentNode;
+          }
+          if (!btn || btn === container) { return; }
+          var action = btn.getAttribute('data-action');
+          var id = btn.getAttribute('data-id');
+          if (action === 'edit') { fillEditFromPart(id); }
+          else if (action === 'stock') { fillStockFromPart(id); }
+          else if (action === 'link') { fillLinkFromPart(id); }
+          else if (action === 'pcb-edit') { fillEditFromPcb(id); }
+          else if (action === 'pcb-link') { fillLinkFromPcb(id); }
+        });
+      }
+
+      bindCardActions('partResults');
+      bindCardActions('pcbResults');
+
+      // onclick 대상 함수 전역 등록
+      window.showTab = showTab;
       window.setStatus = setStatus;
-      window.searchParts = searchParts;
+      window.searchPartsUI = searchPartsUI;
+      window.resetPartSearch = resetPartSearch;
       window.addPart = addPart;
+      window.resetAddForm = resetAddForm;
       window.updatePart = updatePart;
-      window.searchPcbs = searchPcbs;
+      window.searchPcbsUI = searchPcbsUI;
+      window.resetPcbSearch = resetPcbSearch;
       window.addPcb = addPcb;
       window.updatePcb = updatePcb;
       window.addPartPcbLink = addPartPcbLink;

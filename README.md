@@ -56,19 +56,75 @@ Reload the spreadsheet after saving `Code.gs`, then use:
 
 `PartsInventory` > `사이드바 열기`
 
-The first sidebar version supports:
-
-- Part search
-- Part add
-- Full part update (all Parts columns)
-- PCB search
-- PCB add
-- PCB update
-- Part-PCB link add (with duplicate-link check)
-- Stock check/correction history
-
 Search results are limited to the first 50 matches. When the keyword is empty,
 the 50 most recently updated rows are shown instead of the whole sheet.
+
+## User Interface (Tabs)
+
+The same `Index.html` is used by both the Sidebar and the Web App, with a
+responsive layout: a single column in the narrow sidebar, and a wider,
+multi-column layout in the Web App. The UI is organized into five tabs, with
+`빠른 검색` (Quick search) open by default.
+
+### 빠른 검색 (Quick search)
+
+The main screen. Enter a keyword (part name, location, value, package,
+manufacturer, interface, ...) and search; `초기화` clears the field and results.
+Results are shown as **cards**, each with:
+
+- `part_id`, `part_name`
+- location, quantity_level, quantity + unit
+- category (large / medium / small)
+- manufacturer, package, interface
+- spec, memo
+- datasheet_url / purchase_url as links
+- the list of PCBs that use the part
+
+Each card has three buttons:
+
+- `수정` — opens the `부품 수정` tab with the part's data pre-filled.
+- `재고확인` — opens the `재고 확인` tab pre-filled with part_id, part_name,
+  current quantity, current quantity state, and location.
+- `PCB연결` — opens the `PCB/프로젝트` tab with the link form's part_id filled.
+
+### 부품 추가 (Add part)
+
+A form split into basic info (name, alias, track_level, quantity,
+quantity_level, unit, location, category, manufacturer, package, spec, memo)
+and a collapsible `상세 정보` section (mounting_type, value, voltage, current,
+power, tolerance, interface, datasheet_url, purchase_url, supplier, price,
+description). On success the new `part_id` is shown in the status bar, the form
+is reset, and the new id is placed in the quick-search box for immediate lookup.
+
+### 부품 수정 (Edit part)
+
+Normally filled from a quick-search card's `수정` button. Every Parts column is
+editable; blank fields keep their existing values (only `part_id` is required).
+`search_text` regeneration and the `PartPCB` denormalized `part_name` sync are
+handled by the existing `Code.gs` logic.
+
+### PCB/프로젝트 (PCB / project)
+
+Contains PCB search (card results), PCB add, PCB edit, and the Part-PCB link
+form. PCB cards show `pcb_id`, project_name, pcb_name, pcb_version, manufacturer,
+purpose, memo, and the list of parts used, with two buttons:
+
+- `수정` — fills the PCB edit form.
+- `부품연결` — fills the link form's pcb_id.
+
+Adding a link reports the created `link_id` in the status bar (duplicate
+links are rejected by the server).
+
+### 재고 확인 (Stock check)
+
+Records a `StockCheck` entry. Usually filled from a quick-search card's
+`재고확인` button. Shows the current quantity/state for reference and records the
+new quantity, new quantity state, location, reason, checker, and memo. Saving
+uses the existing `updateStockCheck()` server function, which appends a
+`StockCheck` row and updates the part's quantity, quantity_level, location, and
+last_checked_at.
+
+Both the Sidebar and the Web App use this same tabbed UI.
 
 ## Web App (optional)
 
