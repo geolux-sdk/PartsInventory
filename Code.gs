@@ -224,6 +224,15 @@ function openSidebar() {
   }
 }
 
+// Web App 진입점. 사이드바와 동일한 Index.html을 재사용한다.
+// google.script.run 호출은 Web App에서도 그대로 동작한다.
+function doGet(e) {
+  return HtmlService
+    .createHtmlOutputFromFile('Index')
+    .setTitle(APP_NAME)
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
 function getParts() {
   try {
     const parts = getRecords_(SHEET_NAMES.PARTS)

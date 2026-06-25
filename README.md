@@ -70,6 +70,42 @@ The first sidebar version supports:
 Search results are limited to the first 50 matches. When the keyword is empty,
 the 50 most recently updated rows are shown instead of the whole sheet.
 
+## Web App (optional)
+
+The same `Index.html` can also be served as a standalone Web App, in addition
+to the sidebar. The script stays a Google Sheet bound Apps Script project; the
+Web App and the sidebar share the same code and `google.script.run` calls.
+
+`Code.gs` provides the Web App entry point:
+
+```js
+function doGet(e) {
+  return HtmlService
+    .createHtmlOutputFromFile('Index')
+    .setTitle(APP_NAME)
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+```
+
+To deploy:
+
+1. In Apps Script, open `배포` (Deploy) > `새 배포` (New deployment).
+2. Click the gear icon and choose `웹 앱` (Web app).
+3. Set:
+   - `설명` (Description): `PartsInventory`
+   - `실행 계정` (Execute as): `나` (Me)
+   - `액세스 권한` (Who has access): `나만` (Only myself) — or wider if needed.
+4. Click `배포` and authorize when prompted.
+5. Open the resulting Web App URL.
+
+The Web App opens the same UI as the sidebar (part/PCB search, add, update,
+link, stock check). After editing `Code.gs` or `Index.html`, create a new
+deployment version (or `배포 관리` > edit > new version) so the Web App serves
+the updated files.
+
+Note: the sidebar (`PartsInventory` > `사이드바 열기`) keeps working exactly as
+before; the Web App is an additional access method, not a replacement.
+
 ## search_text
 
 `search_text` in `Parts`, `PCB`, and `PartPCB` is an auto-generated column.
