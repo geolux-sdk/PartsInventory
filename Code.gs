@@ -256,6 +256,63 @@ function searchParts(keyword) {
   }
 }
 
+// 활성 Parts에서 실제 사용된 (대/중/소)분류 조합 목록을 반환한다.
+// 클라이언트의 분류 검색 드롭다운을 채우는 데 사용한다.
+function getCategoryTree() {
+  try {
+    const combos = {};
+    getRecords_(SHEET_NAMES.PARTS)
+      .filter((part) => isActive_(part))
+      .forEach((part) => {
+        const large = String(part.category_large || '').trim();
+        const medium = String(part.category_medium || '').trim();
+        const small = String(part.category_small || '').trim();
+        if (!large && !medium && !small) {
+          return;
+        }
+        combos[[large, medium, small].join('')] = {
+          category_large: large,
+          category_medium: medium,
+          category_small: small
+        };
+      });
+    return success_('분류를 불러왔습니다.', Object.keys(combos).map((key) => combos[key]));
+  } catch (error) {
+    return failure_('분류를 불러올 수 없습니다.', error);
+  }
+}
+
+// 분류(대/중/소) 정확 일치로 Parts를 검색한다. 비어 있는 분류는 와일드카드.
+function searchPartsByCategory(filter) {
+  try {
+    const input = filter || {};
+    const large = normalizeText_(input.category_large);
+    const medium = normalizeText_(input.category_medium);
+    const small = normalizeText_(input.category_small);
+
+    const matched = getRecords_(SHEET_NAMES.PARTS)
+      .filter((part) => isActive_(part))
+      .filter((part) => {
+        if (large && normalizeText_(part.category_large) !== large) {
+          return false;
+        }
+        if (medium && normalizeText_(part.category_medium) !== medium) {
+          return false;
+        }
+        if (small && normalizeText_(part.category_small) !== small) {
+          return false;
+        }
+        return true;
+      });
+
+    const parts = limitResults_(sortByRecentlyUpdated_(matched))
+      .map((part) => Object.assign({}, part, { used_pcbs: findPartUsage_(part.part_id, '') }));
+    return success_('분류 검색을 완료했습니다.', parts);
+  } catch (error) {
+    return failure_('분류 검색 중 오류가 발생했습니다.', error);
+  }
+}
+
 function addPart(part) {
   try {
     const input = part || {};
@@ -318,6 +375,32 @@ function updatePart(part) {
     });
   } catch (error) {
     return failure_('부품을 수정할 수 없습니다.', error);
+  }
+}
+
+// 부품 소프트 삭제: 행을 지우지 않고 active=false로 비활성화한다.
+function deletePart(partId) {
+  try {
+    if (!partId) {
+      throw new Error('삭제할 part_id가 필요합니다.');
+    }
+    return withDocumentLock_(() => {
+      const sheet = getSheet_(SHEET_NAMES.PARTS);
+      const headers = getHeaders_(sheet);
+      const rowIndex = findRowIndexById_(sheet, headers, 'part_id', partId);
+      if (rowIndex < 2) {
+        throw new Error('해당 part_id를 찾을 수 없습니다: ' + partId);
+      }
+      const previous = rowToObject_(sheet.getRange(rowIndex, 1, 1, headers.length).getValues()[0], headers);
+      const record = normalizeRecord_(SHEET_NAMES.PARTS, Object.assign({}, previous, {
+        active: false,
+        updated_at: new Date()
+      }));
+      sheet.getRange(rowIndex, 1, 1, headers.length).setValues([objectToRow_(record, headers)]);
+      return success_('부품을 삭제(비활성)했습니다. (' + record.part_id + ')', record);
+    });
+  } catch (error) {
+    return failure_('부품을 삭제할 수 없습니다.', error);
   }
 }
 
@@ -461,6 +544,32 @@ function updatePcb(pcb) {
     });
   } catch (error) {
     return failure_('PCB를 수정할 수 없습니다.', error);
+  }
+}
+
+// PCB 소프트 삭제: 행을 지우지 않고 active=false로 비활성화한다.
+function deletePcb(pcbId) {
+  try {
+    if (!pcbId) {
+      throw new Error('삭제할 pcb_id가 필요합니다.');
+    }
+    return withDocumentLock_(() => {
+      const sheet = getSheet_(SHEET_NAMES.PCB);
+      const headers = getHeaders_(sheet);
+      const rowIndex = findRowIndexById_(sheet, headers, 'pcb_id', pcbId);
+      if (rowIndex < 2) {
+        throw new Error('해당 pcb_id를 찾을 수 없습니다: ' + pcbId);
+      }
+      const previous = rowToObject_(sheet.getRange(rowIndex, 1, 1, headers.length).getValues()[0], headers);
+      const record = normalizeRecord_(SHEET_NAMES.PCB, Object.assign({}, previous, {
+        active: false,
+        updated_at: new Date()
+      }));
+      sheet.getRange(rowIndex, 1, 1, headers.length).setValues([objectToRow_(record, headers)]);
+      return success_('PCB를 삭제(비활성)했습니다. (' + record.pcb_id + ')', record);
+    });
+  } catch (error) {
+    return failure_('PCB를 삭제할 수 없습니다.', error);
   }
 }
 
