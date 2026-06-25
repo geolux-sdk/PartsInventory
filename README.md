@@ -105,6 +105,38 @@ Because `location` is part of `search_text`, location search works directly:
 - Searching `1-A` returns the parts in zipper bag `1-A`.
 - Searching `1-` shows parts whose location starts with `1-` (box `1`) first.
 
+## Updating the Sidebar (Cache / Refresh)
+
+After editing `Index.html` in Apps Script, an already-open sidebar may keep
+serving the previous HTML/JavaScript. The sidebar does not auto-refresh when you
+save the script. After any edit, always re-test in this order:
+
+1. Save both `Code.gs` and `Index.html` in Apps Script.
+2. Go back to the Google Sheet tab.
+3. Refresh the browser (reload the spreadsheet page).
+4. `PartsInventory` > `사이드바 열기`.
+5. Run the part-add test below.
+
+## Sidebar Test Procedure
+
+Use this procedure to confirm the sidebar JavaScript and the server round-trip
+both work:
+
+- `PartsInventory` > `사이드바 열기`.
+- In `새 부품 추가`, enter only the part name `TEST_SIDE_ADD`.
+- Enter location `1-A`.
+- Click `부품 추가`.
+  - `status` must first show `부품 추가 버튼 클릭됨`.
+  - Then `처리 중... (addPart)`, then `부품을 추가했습니다. (P00000x)`.
+- The `Parts` sheet must contain a new `TEST_SIDE_ADD` row.
+- In Apps Script > `실행 기록` (Executions), an `addPart` execution must appear.
+
+The page registers a `window.onerror` handler, so any client-side JavaScript
+error (or a failed server call) is shown directly in the `status` box with its
+message and line number instead of failing silently. If the sidebar ever stops
+responding after an edit, it is usually serving cached HTML — repeat the refresh
+steps above.
+
 ## Current Scope
 
 SQLite DB migration is intentionally not implemented yet. Start with a blank Google Sheet and verify the basic workflow first.

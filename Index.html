@@ -4,6 +4,18 @@
     <base target="_top">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script>
+      // 가장 먼저 등록되는 전역 오류 핸들러.
+      // 아래 메인 <script> 블록이 문법 오류로 파싱에 실패하면,
+      // 그 오류가 여기로 잡혀 status 칸에 실제 원인과 줄 번호가 표시됩니다.
+      window.onerror = function (message, source, lineno, colno, error) {
+        var status = document.getElementById('status');
+        if (status) {
+          status.textContent = 'JS 오류: ' + message + ' (line ' + lineno + ':' + colno + ')';
+        }
+        return false;
+      };
+    </script>
     <style>
       :root {
         color-scheme: light;
@@ -225,7 +237,7 @@
           </div>
         </div>
         <label>인터페이스</label>
-        <input id="interface" placeholder="예: I2C, SPI, UART, USB">
+        <input id="partInterface" placeholder="예: I2C, SPI, UART, USB">
         <label>데이터시트 URL</label>
         <input id="datasheetUrl" type="url" placeholder="https://...">
         <label>구매 URL</label>
@@ -501,16 +513,36 @@
     </main>
 
     <script>
+      // Apps Script HTML Service 사이드바에서 안정적으로 동작하도록
+      // 보수적인(ES5) 문법으로 작성했습니다. (arrow/template literal 미사용)
+
       function setStatus(message) {
-        document.getElementById('status').textContent = message;
+        var el = document.getElementById('status');
+        if (el) {
+          el.textContent = message;
+        }
+      }
+
+      function safeStringify(value) {
+        try {
+          return JSON.stringify(value);
+        } catch (e) {
+          return String(value);
+        }
+      }
+
+      function fieldValue(id) {
+        var el = document.getElementById(id);
+        return el ? String(el.value).trim() : '';
       }
 
       function runServer(functionName, payload, onSuccess) {
-        setStatus('처리 중...');
-        const runner = google.script.run
-          .withSuccessHandler((result) => {
+        setStatus('처리 중... (' + functionName + ')');
+        var runner = google.script.run
+          .withSuccessHandler(function (result) {
             if (!result || !result.success) {
-              setStatus(result && result.message ? result.message : '처리 실패');
+              var detail = result && result.message ? result.message : safeStringify(result);
+              setStatus('처리 실패: ' + (detail || '알 수 없는 서버 응답'));
               return;
             }
             setStatus(result.message);
@@ -518,8 +550,9 @@
               onSuccess(result.data);
             }
           })
-          .withFailureHandler((error) => {
-            setStatus(error && error.message ? error.message : String(error));
+          .withFailureHandler(function (error) {
+            var message = error && error.message ? error.message : safeStringify(error);
+            setStatus('오류: ' + (message || '알 수 없는 클라이언트/서버 오류'));
           });
 
         if (payload === undefined) {
@@ -527,203 +560,6 @@
         } else {
           runner[functionName](payload);
         }
-      }
-
-      function valueOf(id) {
-        return document.getElementById(id).value.trim();
-      }
-
-      function renderPartResults(parts) {
-        const target = document.getElementById('partResults');
-        if (!parts || parts.length === 0) {
-          target.innerHTML = '<div class="result-meta">검색 결과가 없습니다.</div>';
-          return;
-        }
-        target.innerHTML = parts.map((part) => {
-          const usage = (part.used_pcbs || [])
-            .map((link) => `${escapeHtml(link.project_name)} / ${escapeHtml(link.pcb_name)} (${escapeHtml(link.refdes)})`)
-            .join('<br>');
-          const specLine = [
-            labelValue('제조사', part.manufacturer),
-            labelValue('패키지', part.package),
-            labelValue('인터페이스', part.interface),
-            labelValue('스펙', part.spec)
-          ].filter(Boolean).join(' / ');
-          const links = [
-            linkHtml('데이터시트', part.datasheet_url),
-            linkHtml('구매', part.purchase_url)
-          ].filter(Boolean).join(' · ');
-          return `
-            <div class="result-item">
-              <div class="result-title">${escapeHtml(part.part_id)} ${escapeHtml(part.part_name)}</div>
-              <div class="result-meta">
-                위치: ${escapeHtml(part.location)} / 상태: ${escapeHtml(part.quantity_level)} / 수량: ${escapeHtml(part.quantity)} ${escapeHtml(part.unit)}<br>
-                분류: ${escapeHtml(part.category_large)} &gt; ${escapeHtml(part.category_medium)} &gt; ${escapeHtml(part.category_small)}
-                ${specLine ? `<br>${specLine}` : ''}
-                ${links ? `<br>${links}` : ''}
-                <br>사용 PCB: ${usage || '-'}
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-
-      function renderPcbResults(pcbs) {
-        const target = document.getElementById('pcbResults');
-        if (!pcbs || pcbs.length === 0) {
-          target.innerHTML = '<div class="result-meta">검색 결과가 없습니다.</div>';
-          return;
-        }
-        target.innerHTML = pcbs.map((pcb) => {
-          const parts = (pcb.used_parts || [])
-            .map((link) => `${escapeHtml(link.part_id)} ${escapeHtml(link.part_name)} (${escapeHtml(link.refdes)})`)
-            .join('<br>');
-          const version = pcb.pcb_version ? ` <span class="result-meta">v${escapeHtml(pcb.pcb_version)}</span>` : '';
-          return `
-            <div class="result-item">
-              <div class="result-title">${escapeHtml(pcb.pcb_id)} ${escapeHtml(pcb.project_name)} / ${escapeHtml(pcb.pcb_name)}${version}</div>
-              <div class="result-meta">
-                프로젝트: ${escapeHtml(pcb.project_name)} / PCB: ${escapeHtml(pcb.pcb_name)} / 버전: ${escapeHtml(pcb.pcb_version) || '-'}<br>
-                제조사: ${escapeHtml(pcb.manufacturer) || '-'} / 용도: ${escapeHtml(pcb.purpose) || '-'}<br>
-                사용 부품: ${parts || '-'}
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-
-      function searchParts() {
-        runServer('searchParts', valueOf('partSearchKeyword'), renderPartResults);
-      }
-
-      function addPart() {
-        runServer('addPart', {
-          part_name: valueOf('partName'),
-          part_alias: valueOf('partAlias'),
-          track_level: valueOf('trackLevel'),
-          quantity: valueOf('quantity'),
-          quantity_level: valueOf('quantityLevel'),
-          unit: valueOf('unit') || 'pcs',
-          location: valueOf('location'),
-          category_large: valueOf('categoryLarge'),
-          category_medium: valueOf('categoryMedium'),
-          category_small: valueOf('categorySmall'),
-          manufacturer: valueOf('manufacturer'),
-          mounting_type: valueOf('mountingType'),
-          package: valueOf('packageName'),
-          value: valueOf('value'),
-          spec: valueOf('spec'),
-          voltage: valueOf('voltage'),
-          current: valueOf('current'),
-          power: valueOf('power'),
-          tolerance: valueOf('tolerance'),
-          interface: valueOf('interface'),
-          datasheet_url: valueOf('datasheetUrl'),
-          purchase_url: valueOf('purchaseUrl'),
-          supplier: valueOf('supplier'),
-          price: valueOf('price'),
-          description: valueOf('description'),
-          memo: valueOf('partMemo')
-        });
-      }
-
-      function updatePart() {
-        runServer('updatePart', {
-          part_id: valueOf('editPartId'),
-          part_name: valueOf('editPartName'),
-          part_alias: valueOf('editPartAlias'),
-          track_level: valueOf('editTrackLevel'),
-          quantity: valueOf('editQuantity'),
-          quantity_level: valueOf('editQuantityLevel'),
-          unit: valueOf('editUnit'),
-          location: valueOf('editLocation'),
-          category_large: valueOf('editCategoryLarge'),
-          category_medium: valueOf('editCategoryMedium'),
-          category_small: valueOf('editCategorySmall'),
-          manufacturer: valueOf('editManufacturer'),
-          mounting_type: valueOf('editMountingType'),
-          package: valueOf('editPackage'),
-          value: valueOf('editValue'),
-          spec: valueOf('editSpec'),
-          voltage: valueOf('editVoltage'),
-          current: valueOf('editCurrent'),
-          power: valueOf('editPower'),
-          tolerance: valueOf('editTolerance'),
-          interface: valueOf('editInterface'),
-          datasheet_url: valueOf('editDatasheetUrl'),
-          purchase_url: valueOf('editPurchaseUrl'),
-          supplier: valueOf('editSupplier'),
-          price: valueOf('editPrice'),
-          description: valueOf('editDescription'),
-          memo: valueOf('editPartMemo'),
-          active: valueOf('editActive')
-        });
-      }
-
-      function searchPcbs() {
-        runServer('searchPcbs', valueOf('pcbSearchKeyword'), renderPcbResults);
-      }
-
-      function addPcb() {
-        runServer('addPcb', {
-          project_name: valueOf('projectName'),
-          pcb_name: valueOf('pcbName'),
-          pcb_version: valueOf('pcbVersion'),
-          pcb_date: valueOf('pcbDate'),
-          manufacturer: valueOf('pcbManufacturer'),
-          purpose: valueOf('pcbPurpose'),
-          memo: valueOf('pcbMemo')
-        });
-      }
-
-      function updatePcb() {
-        runServer('updatePcb', {
-          pcb_id: valueOf('editPcbId'),
-          project_name: valueOf('editProjectName'),
-          pcb_name: valueOf('editPcbName'),
-          pcb_version: valueOf('editPcbVersion'),
-          pcb_date: valueOf('editPcbDate'),
-          manufacturer: valueOf('editPcbManufacturer'),
-          purpose: valueOf('editPcbPurpose'),
-          description: valueOf('editPcbDescription'),
-          memo: valueOf('editPcbMemo'),
-          active: valueOf('editPcbActive')
-        });
-      }
-
-      function addPartPcbLink() {
-        runServer('addPartPcbLink', {
-          part_id: valueOf('linkPartId'),
-          pcb_id: valueOf('linkPcbId'),
-          refdes: valueOf('refdes'),
-          used_qty: valueOf('usedQty'),
-          memo: valueOf('linkMemo')
-        });
-      }
-
-      function updateStockCheck() {
-        runServer('updateStockCheck', {
-          part_id: valueOf('stockPartId'),
-          new_quantity: valueOf('newQuantity'),
-          new_quantity_level: valueOf('newQuantityLevel'),
-          location: valueOf('stockLocation'),
-          reason: valueOf('stockReason'),
-          checked_by: valueOf('checkedBy'),
-          memo: valueOf('stockMemo')
-        });
-      }
-
-      function labelValue(label, value) {
-        const text = String(value === undefined || value === null ? '' : value).trim();
-        return text ? `${escapeHtml(label)}: ${escapeHtml(text)}` : '';
-      }
-
-      function linkHtml(label, url) {
-        const text = String(url === undefined || url === null ? '' : url).trim();
-        if (!text || !/^https?:\/\//i.test(text)) {
-          return '';
-        }
-        return `<a href="${escapeHtml(text)}" target="_blank" rel="noopener">${escapeHtml(label)}</a>`;
       }
 
       function escapeHtml(value) {
@@ -734,6 +570,241 @@
           .replace(/"/g, '&quot;')
           .replace(/'/g, '&#039;');
       }
+
+      function filterJoin(pieces, separator) {
+        var out = [];
+        for (var i = 0; i < pieces.length; i++) {
+          if (pieces[i]) {
+            out.push(pieces[i]);
+          }
+        }
+        return out.join(separator);
+      }
+
+      function labelValue(label, value) {
+        var text = String(value === undefined || value === null ? '' : value).trim();
+        return text ? escapeHtml(label) + ': ' + escapeHtml(text) : '';
+      }
+
+      function linkHtml(label, url) {
+        var text = String(url === undefined || url === null ? '' : url).trim();
+        if (!text || !/^https?:\/\//i.test(text)) {
+          return '';
+        }
+        return '<a href="' + escapeHtml(text) + '" target="_blank" rel="noopener">' + escapeHtml(label) + '</a>';
+      }
+
+      function renderPartResults(parts) {
+        var target = document.getElementById('partResults');
+        if (!parts || parts.length === 0) {
+          target.innerHTML = '<div class="result-meta">검색 결과가 없습니다.</div>';
+          return;
+        }
+
+        var html = '';
+        for (var i = 0; i < parts.length; i++) {
+          var part = parts[i];
+          var used = part.used_pcbs || [];
+          var usagePieces = [];
+          for (var j = 0; j < used.length; j++) {
+            var link = used[j];
+            usagePieces.push(escapeHtml(link.project_name) + ' / ' + escapeHtml(link.pcb_name) + ' (' + escapeHtml(link.refdes) + ')');
+          }
+          var usage = usagePieces.join('<br>');
+
+          var specLine = filterJoin([
+            labelValue('제조사', part.manufacturer),
+            labelValue('패키지', part['package']),
+            labelValue('인터페이스', part['interface']),
+            labelValue('스펙', part.spec)
+          ], ' / ');
+
+          var links = filterJoin([
+            linkHtml('데이터시트', part.datasheet_url),
+            linkHtml('구매', part.purchase_url)
+          ], ' &middot; ');
+
+          html += '<div class="result-item">'
+            + '<div class="result-title">' + escapeHtml(part.part_id) + ' ' + escapeHtml(part.part_name) + '</div>'
+            + '<div class="result-meta">'
+            + '위치: ' + escapeHtml(part.location) + ' / 상태: ' + escapeHtml(part.quantity_level)
+            + ' / 수량: ' + escapeHtml(part.quantity) + ' ' + escapeHtml(part.unit) + '<br>'
+            + '분류: ' + escapeHtml(part.category_large) + ' &gt; ' + escapeHtml(part.category_medium) + ' &gt; ' + escapeHtml(part.category_small)
+            + (specLine ? '<br>' + specLine : '')
+            + (links ? '<br>' + links : '')
+            + '<br>사용 PCB: ' + (usage || '-')
+            + '</div></div>';
+        }
+        target.innerHTML = html;
+      }
+
+      function renderPcbResults(pcbs) {
+        var target = document.getElementById('pcbResults');
+        if (!pcbs || pcbs.length === 0) {
+          target.innerHTML = '<div class="result-meta">검색 결과가 없습니다.</div>';
+          return;
+        }
+
+        var html = '';
+        for (var i = 0; i < pcbs.length; i++) {
+          var pcb = pcbs[i];
+          var used = pcb.used_parts || [];
+          var partPieces = [];
+          for (var j = 0; j < used.length; j++) {
+            var link = used[j];
+            partPieces.push(escapeHtml(link.part_id) + ' ' + escapeHtml(link.part_name) + ' (' + escapeHtml(link.refdes) + ')');
+          }
+          var partsHtml = partPieces.join('<br>');
+          var version = pcb.pcb_version ? ' <span class="result-meta">v' + escapeHtml(pcb.pcb_version) + '</span>' : '';
+
+          html += '<div class="result-item">'
+            + '<div class="result-title">' + escapeHtml(pcb.pcb_id) + ' ' + escapeHtml(pcb.project_name) + ' / ' + escapeHtml(pcb.pcb_name) + version + '</div>'
+            + '<div class="result-meta">'
+            + '프로젝트: ' + escapeHtml(pcb.project_name) + ' / PCB: ' + escapeHtml(pcb.pcb_name) + ' / 버전: ' + (escapeHtml(pcb.pcb_version) || '-') + '<br>'
+            + '제조사: ' + (escapeHtml(pcb.manufacturer) || '-') + ' / 용도: ' + (escapeHtml(pcb.purpose) || '-') + '<br>'
+            + '사용 부품: ' + (partsHtml || '-')
+            + '</div></div>';
+        }
+        target.innerHTML = html;
+      }
+
+      function searchParts() {
+        runServer('searchParts', fieldValue('partSearchKeyword'), renderPartResults);
+      }
+
+      function addPart() {
+        setStatus('부품 추가 버튼 클릭됨');
+        runServer('addPart', {
+          part_name: fieldValue('partName'),
+          part_alias: fieldValue('partAlias'),
+          track_level: fieldValue('trackLevel'),
+          quantity: fieldValue('quantity'),
+          quantity_level: fieldValue('quantityLevel'),
+          unit: fieldValue('unit') || 'pcs',
+          location: fieldValue('location'),
+          category_large: fieldValue('categoryLarge'),
+          category_medium: fieldValue('categoryMedium'),
+          category_small: fieldValue('categorySmall'),
+          manufacturer: fieldValue('manufacturer'),
+          mounting_type: fieldValue('mountingType'),
+          'package': fieldValue('packageName'),
+          value: fieldValue('value'),
+          spec: fieldValue('spec'),
+          voltage: fieldValue('voltage'),
+          'current': fieldValue('current'),
+          power: fieldValue('power'),
+          tolerance: fieldValue('tolerance'),
+          'interface': fieldValue('partInterface'),
+          datasheet_url: fieldValue('datasheetUrl'),
+          purchase_url: fieldValue('purchaseUrl'),
+          supplier: fieldValue('supplier'),
+          price: fieldValue('price'),
+          description: fieldValue('description'),
+          memo: fieldValue('partMemo')
+        }, function (data) {
+          if (data && data.part_id) {
+            setStatus('부품을 추가했습니다. (' + data.part_id + ')');
+          }
+        });
+      }
+
+      function updatePart() {
+        runServer('updatePart', {
+          part_id: fieldValue('editPartId'),
+          part_name: fieldValue('editPartName'),
+          part_alias: fieldValue('editPartAlias'),
+          track_level: fieldValue('editTrackLevel'),
+          quantity: fieldValue('editQuantity'),
+          quantity_level: fieldValue('editQuantityLevel'),
+          unit: fieldValue('editUnit'),
+          location: fieldValue('editLocation'),
+          category_large: fieldValue('editCategoryLarge'),
+          category_medium: fieldValue('editCategoryMedium'),
+          category_small: fieldValue('editCategorySmall'),
+          manufacturer: fieldValue('editManufacturer'),
+          mounting_type: fieldValue('editMountingType'),
+          'package': fieldValue('editPackage'),
+          value: fieldValue('editValue'),
+          spec: fieldValue('editSpec'),
+          voltage: fieldValue('editVoltage'),
+          'current': fieldValue('editCurrent'),
+          power: fieldValue('editPower'),
+          tolerance: fieldValue('editTolerance'),
+          'interface': fieldValue('editInterface'),
+          datasheet_url: fieldValue('editDatasheetUrl'),
+          purchase_url: fieldValue('editPurchaseUrl'),
+          supplier: fieldValue('editSupplier'),
+          price: fieldValue('editPrice'),
+          description: fieldValue('editDescription'),
+          memo: fieldValue('editPartMemo'),
+          active: fieldValue('editActive')
+        });
+      }
+
+      function searchPcbs() {
+        runServer('searchPcbs', fieldValue('pcbSearchKeyword'), renderPcbResults);
+      }
+
+      function addPcb() {
+        runServer('addPcb', {
+          project_name: fieldValue('projectName'),
+          pcb_name: fieldValue('pcbName'),
+          pcb_version: fieldValue('pcbVersion'),
+          pcb_date: fieldValue('pcbDate'),
+          manufacturer: fieldValue('pcbManufacturer'),
+          purpose: fieldValue('pcbPurpose'),
+          memo: fieldValue('pcbMemo')
+        });
+      }
+
+      function updatePcb() {
+        runServer('updatePcb', {
+          pcb_id: fieldValue('editPcbId'),
+          project_name: fieldValue('editProjectName'),
+          pcb_name: fieldValue('editPcbName'),
+          pcb_version: fieldValue('editPcbVersion'),
+          pcb_date: fieldValue('editPcbDate'),
+          manufacturer: fieldValue('editPcbManufacturer'),
+          purpose: fieldValue('editPcbPurpose'),
+          description: fieldValue('editPcbDescription'),
+          memo: fieldValue('editPcbMemo'),
+          active: fieldValue('editPcbActive')
+        });
+      }
+
+      function addPartPcbLink() {
+        runServer('addPartPcbLink', {
+          part_id: fieldValue('linkPartId'),
+          pcb_id: fieldValue('linkPcbId'),
+          refdes: fieldValue('refdes'),
+          used_qty: fieldValue('usedQty'),
+          memo: fieldValue('linkMemo')
+        });
+      }
+
+      function updateStockCheck() {
+        runServer('updateStockCheck', {
+          part_id: fieldValue('stockPartId'),
+          new_quantity: fieldValue('newQuantity'),
+          new_quantity_level: fieldValue('newQuantityLevel'),
+          location: fieldValue('stockLocation'),
+          reason: fieldValue('stockReason'),
+          checked_by: fieldValue('checkedBy'),
+          memo: fieldValue('stockMemo')
+        });
+      }
+
+      // onclick 대상 함수를 전역(window)에 명시적으로 등록한다.
+      // 인라인 onclick="addPart()" 등이 항상 이 함수들을 찾을 수 있게 보장한다.
+      window.setStatus = setStatus;
+      window.searchParts = searchParts;
+      window.addPart = addPart;
+      window.updatePart = updatePart;
+      window.searchPcbs = searchPcbs;
+      window.addPcb = addPcb;
+      window.updatePcb = updatePcb;
+      window.addPartPcbLink = addPartPcbLink;
+      window.updateStockCheck = updateStockCheck;
     </script>
   </body>
 </html>
