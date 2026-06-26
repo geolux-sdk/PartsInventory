@@ -378,6 +378,36 @@ function updatePart(part) {
   }
 }
 
+// 분류(대/중/소)만 수정한다. updatePart와 달리 빈 문자열도 그대로 반영하여
+// 분류를 비울 수 있다. 전달되지 않은(undefined) 분류 항목은 기존 값을 유지한다.
+function updatePartCategory(input) {
+  try {
+    const payload = input || {};
+    if (!payload.part_id) {
+      throw new Error('수정할 part_id가 필요합니다.');
+    }
+    return withDocumentLock_(() => {
+      const sheet = getSheet_(SHEET_NAMES.PARTS);
+      const headers = getHeaders_(sheet);
+      const rowIndex = findRowIndexById_(sheet, headers, 'part_id', payload.part_id);
+      if (rowIndex < 2) {
+        throw new Error('해당 part_id를 찾을 수 없습니다: ' + payload.part_id);
+      }
+      const previous = rowToObject_(sheet.getRange(rowIndex, 1, 1, headers.length).getValues()[0], headers);
+      const record = normalizeRecord_(SHEET_NAMES.PARTS, Object.assign({}, previous, {
+        category_large: payload.category_large === undefined ? previous.category_large : payload.category_large,
+        category_medium: payload.category_medium === undefined ? previous.category_medium : payload.category_medium,
+        category_small: payload.category_small === undefined ? previous.category_small : payload.category_small,
+        updated_at: new Date()
+      }));
+      sheet.getRange(rowIndex, 1, 1, headers.length).setValues([objectToRow_(record, headers)]);
+      return success_('분류를 수정했습니다. (' + record.part_id + ')', record);
+    });
+  } catch (error) {
+    return failure_('분류를 수정할 수 없습니다.', error);
+  }
+}
+
 // 부품 소프트 삭제: 행을 지우지 않고 active=false로 비활성화한다.
 function deletePart(partId) {
   try {

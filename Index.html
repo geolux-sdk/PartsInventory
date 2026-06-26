@@ -65,6 +65,7 @@
       }
       button.secondary { border-color: #667085; background: #667085; }
       button.ghost { border-color: #c8d0d9; background: #fff; color: #344054; }
+      button.danger { border-color: #d9534f; background: #d9534f; color: #fff; }
       .btn-block { width: 100%; min-height: 36px; margin-top: 10px; }
       .btn-row { display: flex; gap: 8px; margin-top: 10px; }
       .btn-row button { flex: 1 1 auto; }
@@ -81,6 +82,8 @@
       table.result tbody tr:nth-child(even) td { background: #fafbfd; }
       table.result td a { color: #1f5fbf; }
       table.result .muted { color: #667085; }
+      table.result td[data-action] { cursor: pointer; }
+      table.result td[data-action]:hover { background: #eef4ff; }
       .row-actions { display: flex; flex-wrap: wrap; gap: 4px; }
       .row-actions button {
         padding: 4px 7px; font-size: 11px; border-color: #c8d0d9; background: #f1f4f8; color: #1f3a66;
@@ -109,12 +112,43 @@
         animation: spin 0.8s linear infinite;
       }
       @keyframes spin { to { transform: rotate(360deg); } }
+
+      .modal {
+        display: none; position: fixed; inset: 0; z-index: 1100;
+        background: rgba(32, 33, 36, 0.45);
+        align-items: center; justify-content: center; padding: 12px;
+      }
+      .modal.show { display: flex; }
+      .modal-box {
+        width: 100%; max-width: 360px; background: #fff;
+        border: 1px solid #d7dce2; border-radius: 8px; padding: 16px;
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+      }
     </style>
   </head>
   <body>
     <div class="overlay" id="overlay" aria-hidden="true">
       <div class="overlay-box"><span class="spinner"></span><span id="overlayText">처리 중...</span></div>
     </div>
+
+    <div class="modal" id="catModal" aria-hidden="true">
+      <div class="modal-box">
+        <h3 style="margin-top:0">분류 수정</h3>
+        <div class="display-row">부품: <b id="catModalPartName">-</b></div>
+        <input type="hidden" id="catModalPartId">
+        <label>대분류</label>
+        <input id="catModalLarge">
+        <label>중분류</label>
+        <input id="catModalMedium">
+        <label>소분류</label>
+        <input id="catModalSmall">
+        <div class="btn-row">
+          <button type="button" onclick="saveCategoryEdit()">저장</button>
+          <button type="button" class="ghost" onclick="closeCategoryModal()">취소</button>
+        </div>
+      </div>
+    </div>
+
     <main>
       <h1>PartsInventory</h1>
       <div class="status" id="status">준비됨</div>
@@ -224,13 +258,12 @@
             </div>
             <label>설명</label>
             <textarea id="description"></textarea>
-            <label>활성 상태 (수정 시)</label>
-            <select id="formActive"><option value="true" selected>활성</option><option value="false">비활성</option></select>
           </div>
 
           <div class="btn-row">
             <button type="button" onclick="savePart()">저장</button>
             <button type="button" class="ghost" onclick="newPart()">새 부품</button>
+            <button type="button" class="danger" onclick="deleteCurrentPart()">삭제</button>
           </div>
         </section>
       </div>
@@ -538,12 +571,12 @@
 
           var id = escapeHtml(part.part_id);
           rows += '<tr>'
-            + '<td>' + nameCell + '</td>'
-            + '<td>' + escapeHtml(part.location || '-') + '</td>'
-            + '<td>' + qtyCell + '</td>'
-            + '<td>' + category + '</td>'
+            + '<td data-action="edit" data-id="' + id + '" title="클릭하면 수정">' + nameCell + '</td>'
+            + '<td data-action="stock" data-id="' + id + '" title="클릭하면 재고 확인">' + escapeHtml(part.location || '-') + '</td>'
+            + '<td data-action="stock" data-id="' + id + '" title="클릭하면 재고 확인">' + qtyCell + '</td>'
+            + '<td data-action="cat" data-id="' + id + '" title="클릭하면 분류 수정">' + category + '</td>'
             + '<td>' + detail + '</td>'
-            + '<td>' + usage + '</td>'
+            + '<td data-action="link" data-id="' + id + '" title="클릭하면 PCB 연결">' + usage + '</td>'
             + '<td><div class="row-actions">'
             + '<button type="button" data-action="edit" data-id="' + id + '">수정</button>'
             + '<button type="button" data-action="stock" data-id="' + id + '">재고</button>'
@@ -655,7 +688,6 @@
         setField('price', p.price);
         setField('description', p.description);
         setField('partMemo', p.memo);
-        setField('formActive', activeToSelect(p.active) === 'false' ? 'false' : 'true');
         setPartMode(p.part_name);
         showTab('part');
         setStatus('수정할 부품을 불러왔습니다: ' + p.part_name);
@@ -675,7 +707,6 @@
         setField('trackLevel', 'B');
         setField('quantityLevel', '미확인');
         setField('unit', 'pcs');
-        setField('formActive', 'true');
         setPartMode('');
         setStatus('새 부품 입력 모드입니다.');
       }
@@ -718,15 +749,16 @@
         var name = payload.part_name;
         if (pid) {
           payload.part_id = pid;
-          payload.active = fieldValue('formActive');
           runServer('updatePart', payload, function () {
             setStatus('부품을 수정했습니다: ' + name);
+            loadCategories();
           });
         } else {
           runServer('addPart', payload, function () {
             setStatus('부품을 추가했습니다: ' + name);
             setField('partSearchKeyword', name);
             newPart();
+            loadCategories();
           });
         }
       }
@@ -758,7 +790,50 @@
         var p = lastPartResults[id];
         var name = p ? p.part_name : id;
         if (!window.confirm('부품을 삭제(비활성)하시겠습니까?\n' + name)) { return; }
-        runServer('deletePart', id, function () { searchPartsUI(); });
+        runServer('deletePart', id, function () { searchPartsUI(); loadCategories(); });
+      }
+
+      /* ===== 분류만 수정하는 팝업 ===== */
+
+      function openCategoryModal(id) {
+        var p = lastPartResults[id];
+        if (!p) { setStatus('부품 정보를 찾을 수 없습니다.'); return; }
+        setField('catModalPartId', p.part_id);
+        setText('catModalPartName', p.part_name);
+        setField('catModalLarge', p.category_large);
+        setField('catModalMedium', p.category_medium);
+        setField('catModalSmall', p.category_small);
+        var el = document.getElementById('catModal');
+        if (el) { el.classList.add('show'); el.setAttribute('aria-hidden', 'false'); }
+      }
+
+      function closeCategoryModal() {
+        var el = document.getElementById('catModal');
+        if (el) { el.classList.remove('show'); el.setAttribute('aria-hidden', 'true'); }
+      }
+
+      function saveCategoryEdit() {
+        var pid = fieldValue('catModalPartId');
+        if (!pid) { setStatus('분류를 수정할 부품을 찾을 수 없습니다.'); return; }
+        runServer('updatePartCategory', {
+          part_id: pid,
+          category_large: fieldValue('catModalLarge'),
+          category_medium: fieldValue('catModalMedium'),
+          category_small: fieldValue('catModalSmall')
+        }, function () {
+          closeCategoryModal();
+          loadCategories();
+          searchPartsUI();
+        });
+      }
+
+      // 수정 폼에서 현재 부품을 삭제(비활성). 새 부품 입력 상태면 무시.
+      function deleteCurrentPart() {
+        var pid = fieldValue('formPartId');
+        if (!pid) { setStatus('저장된 부품만 삭제할 수 있습니다. (새 부품 입력 상태)'); return; }
+        var name = fieldValue('partName') || pid;
+        if (!window.confirm('부품을 삭제(비활성)하시겠습니까?\n' + name)) { return; }
+        runServer('deletePart', pid, function () { newPart(); loadCategories(); });
       }
 
       /* ===== 부품 수정/추가 (통합 폼) ===== */
@@ -944,6 +1019,7 @@
           if (action === 'edit') { fillPartForm(id); }
           else if (action === 'stock') { fillStockFromPart(id); }
           else if (action === 'link') { fillLinkFromPart(id); }
+          else if (action === 'cat') { openCategoryModal(id); }
           else if (action === 'delete') { deletePartUI(id); }
           else if (action === 'pcb-edit') { fillEditFromPcb(id); }
           else if (action === 'pcb-link') { fillLinkFromPcb(id); }
@@ -967,6 +1043,10 @@
       window.newPart = newPart;
       window.addPart = addPart;
       window.updatePart = updatePart;
+      window.deleteCurrentPart = deleteCurrentPart;
+      window.openCategoryModal = openCategoryModal;
+      window.closeCategoryModal = closeCategoryModal;
+      window.saveCategoryEdit = saveCategoryEdit;
       window.searchPcbsUI = searchPcbsUI;
       window.resetPcbSearch = resetPcbSearch;
       window.addPcb = addPcb;
