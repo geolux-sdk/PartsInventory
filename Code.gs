@@ -622,12 +622,8 @@ function addPartPcbLink(link) {
 
       const duplicate = findDuplicatePartPcbLink_(input.part_id, input.pcb_id, input.refdes);
       if (duplicate) {
-        const refdesText = hasValue_(input.refdes) ? ' (refdes ' + String(input.refdes).trim() + ')' : '';
-        return {
-          success: false,
-          message: '이미 동일한 연결이 존재합니다' + refdesText + ': ' + duplicate.link_id,
-          data: duplicate
-        };
+        // 이미 같은 연결이 있으면 거부하지 않고 기존 연결을 수정(갱신)한다.
+        return updatePartPcbLink_(duplicate.link_id, input);
       }
 
       const now = new Date();
@@ -646,6 +642,61 @@ function addPartPcbLink(link) {
     });
   } catch (error) {
     return failure_('부품-PCB 연결을 추가할 수 없습니다.', error);
+  }
+}
+
+// 기존 부품-PCB 연결의 refdes/사용수량/메모를 갱신한다. (addPartPcbLink의 upsert용)
+function updatePartPcbLink_(linkId, input) {
+  const found = findRecordById_(SHEET_NAMES.PART_PCB, 'link_id', linkId);
+  if (!found) {
+    throw new Error('연결을 찾을 수 없습니다: ' + linkId);
+  }
+  const previous = found.record;
+  const record = normalizeRecord_(SHEET_NAMES.PART_PCB, Object.assign({}, previous, {
+    refdes: hasValue_(input.refdes) ? input.refdes : previous.refdes,
+    used_qty: hasValue_(input.used_qty) ? input.used_qty : previous.used_qty,
+    memo: hasValue_(input.memo) ? input.memo : previous.memo,
+    updated_at: new Date()
+  }));
+  found.sheet.getRange(found.rowIndex, 1, 1, found.headers.length)
+    .setValues([objectToRow_(record, found.headers)]);
+  return success_('기존 부품-PCB 연결을 수정했습니다. (' + record.link_id + ')', record);
+}
+
+// link_id로 부품-PCB 연결의 refdes/사용수량/메모를 수정한다. (연결 수정 팝업용)
+function updatePartPcbLinkById(input) {
+  try {
+    const payload = input || {};
+    if (!payload.link_id) {
+      throw new Error('수정할 link_id가 필요합니다.');
+    }
+    return withDocumentLock_(() => updatePartPcbLink_(payload.link_id, payload));
+  } catch (error) {
+    return failure_('부품-PCB 연결을 수정할 수 없습니다.', error);
+  }
+}
+
+// 부품-PCB 연결 소프트 삭제: 행을 지우지 않고 active=false로 비활성화한다.
+function deletePartPcbLink(linkId) {
+  try {
+    if (!linkId) {
+      throw new Error('삭제할 link_id가 필요합니다.');
+    }
+    return withDocumentLock_(() => {
+      const found = findRecordById_(SHEET_NAMES.PART_PCB, 'link_id', linkId);
+      if (!found) {
+        throw new Error('해당 link_id를 찾을 수 없습니다: ' + linkId);
+      }
+      const record = normalizeRecord_(SHEET_NAMES.PART_PCB, Object.assign({}, found.record, {
+        active: false,
+        updated_at: new Date()
+      }));
+      found.sheet.getRange(found.rowIndex, 1, 1, found.headers.length)
+        .setValues([objectToRow_(record, found.headers)]);
+      return success_('부품-PCB 연결을 삭제했습니다. (' + record.link_id + ')', record);
+    });
+  } catch (error) {
+    return failure_('부품-PCB 연결을 삭제할 수 없습니다.', error);
   }
 }
 
@@ -747,6 +798,7 @@ function getPcbPartsDetailed(pcbId) {
     const rows = links.map((link) => {
       const part = partMap[normalizeText_(link.part_id)] || {};
       return {
+        link_id: link.link_id,
         part_id: link.part_id,
         part_name: link.part_name,
         refdes: link.refdes,

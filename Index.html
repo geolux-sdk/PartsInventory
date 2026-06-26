@@ -126,18 +126,14 @@
         max-height: 85vh; overflow-y: auto;
       }
 
-      /* 인쇄 시 PCB 사용 부품 팝업 내용만 출력한다. */
+      /* 인쇄 시 PCB 사용 부품 영역만 출력한다. */
       @media print {
         body * { visibility: hidden; }
-        #pcbPartsModal, #pcbPartsModal * { visibility: visible; }
-        #pcbPartsModal {
-          display: block; position: absolute; inset: 0; padding: 0; background: #fff;
+        #pcbPartsSection, #pcbPartsSection * { visibility: visible; }
+        #pcbPartsSection {
+          position: absolute; inset: 0; margin: 0; border: none; box-shadow: none;
         }
-        #pcbPartsModal .modal-box {
-          max-width: none; max-height: none; overflow: visible;
-          border: none; box-shadow: none; padding: 0;
-        }
-        #pcbPartsModal .btn-row { display: none; }
+        #pcbPartsSection .btn-row { display: none; }
         table.result th { white-space: normal; }
       }
     </style>
@@ -172,6 +168,7 @@
         <h3 style="margin-top:0">PCB 연결</h3>
         <div class="display-row">부품: <b id="linkModalPartName">-</b></div>
         <input type="hidden" id="linkModalPartId">
+        <input type="hidden" id="linkModalLinkId">
         <label>PCB 선택 *</label>
         <select id="linkModalPcb"></select>
         <div class="grid2">
@@ -183,18 +180,6 @@
         <div class="btn-row">
           <button type="button" onclick="saveLinkEdit()">연결</button>
           <button type="button" class="ghost" onclick="closeLinkModal()">취소</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="modal" id="pcbPartsModal" aria-hidden="true">
-      <div class="modal-box" style="max-width:620px">
-        <h3 style="margin-top:0">PCB 사용 부품</h3>
-        <div class="display-row">PCB: <b id="pcbPartsLabel">-</b></div>
-        <div id="pcbPartsList"><div class="empty">-</div></div>
-        <div class="btn-row">
-          <button type="button" onclick="window.print()">인쇄</button>
-          <button type="button" class="ghost" onclick="closePcbPartsModal()">닫기</button>
         </div>
       </div>
     </div>
@@ -366,6 +351,18 @@
         </section>
       </div>
 
+      <!-- ===== PCB 사용 부품 (별도 페이지) ===== -->
+      <div class="tab-panel" id="tab-pcbparts">
+        <section id="pcbPartsSection">
+          <h2>PCB 사용 부품</h2>
+          <div class="display-row">PCB: <b id="pcbPartsLabel">-</b></div>
+          <div class="btn-row">
+            <button type="button" onclick="window.print()">인쇄</button>
+          </div>
+          <div class="results" id="pcbPartsResult"><div class="empty">-</div></div>
+        </section>
+      </div>
+
       <!-- ===== 재고 확인 ===== -->
       <div class="tab-panel" id="tab-stock">
         <section>
@@ -407,6 +404,8 @@
       var lastPcbResults = {};
       var categoryData = [];
       var pcbCache = [];
+      var currentPcbPartsPcbId = '';   // 현재 PCB 사용 부품 페이지가 보고 있는 PCB
+      var lastPcbPartsRows = {};       // 현재 표시한 PCB 사용 부품 (link_id -> row)
       // 대분류 고정 목록 (코드에서 관리). 부품의 대분류는 이 목록에서만 선택한다.
       var categoryLargeOptions = [
         '공구/장비', '기계부품', '기타', '미정', '부품', '소모품',
@@ -877,13 +876,16 @@
       }
 
       // 연결 팝업을 열고 기존 PCB 목록을 select에 채운다.
-      function openLinkModal(partId, partName) {
+      // prefill이 있으면(연결 수정) link_id/PCB/refdes/수량/메모를 미리 채운다.
+      function openLinkModal(partId, partName, prefill) {
         if (!partId) { setStatus('부품을 찾을 수 없습니다.'); return; }
+        prefill = prefill || {};
         setField('linkModalPartId', partId);
+        setField('linkModalLinkId', prefill.link_id || '');
         setText('linkModalPartName', partName || partId);
-        setField('linkModalRefdes', '');
-        setField('linkModalQty', '');
-        setField('linkModalMemo', '');
+        setField('linkModalRefdes', prefill.refdes || '');
+        setField('linkModalQty', prefill.used_qty || '');
+        setField('linkModalMemo', prefill.memo || '');
         var sel = document.getElementById('linkModalPcb');
         if (sel) { sel.innerHTML = '<option value="">불러오는 중...</option>'; }
         var el = document.getElementById('linkModal');
@@ -895,7 +897,10 @@
             html += '<option value="' + escapeHtml(list[i].pcb_id) + '">'
               + escapeHtml(list[i].project_name + ' / ' + list[i].pcb_name) + '</option>';
           }
-          if (sel) { sel.innerHTML = html; }
+          if (sel) {
+            sel.innerHTML = html;
+            if (prefill.pcb_id) { sel.value = prefill.pcb_id; }
+          }
         });
       }
 
@@ -906,6 +911,20 @@
 
       function saveLinkEdit() {
         var partId = fieldValue('linkModalPartId');
+        var linkId = fieldValue('linkModalLinkId');
+        // 기존 연결 수정(link_id 보유) → link_id 기준으로 갱신.
+        if (linkId) {
+          runServer('updatePartPcbLinkById', {
+            link_id: linkId,
+            refdes: fieldValue('linkModalRefdes'),
+            used_qty: fieldValue('linkModalQty'),
+            memo: fieldValue('linkModalMemo')
+          }, function () {
+            closeLinkModal();
+            reloadPcbParts();
+          });
+          return;
+        }
         var pcbId = fieldValue('linkModalPcb');
         if (!partId) { setStatus('부품을 찾을 수 없습니다.'); return; }
         if (!pcbId) { setStatus('연결할 PCB를 선택하세요.'); return; }
@@ -917,6 +936,7 @@
           memo: fieldValue('linkModalMemo')
         }, function () {
           closeLinkModal();
+          reloadPcbParts();
         });
       }
 
@@ -1179,49 +1199,105 @@
         if (el) { el.textContent = name ? ('수정 중: ' + name) : '새 PCB 입력'; }
       }
 
-      // PCB 검색 결과의 [부품] 버튼: 연결된 부품을 팝업 리스트로 보여준다.
-      function openPcbPartsModal(id) {
+      // PCB 검색 결과의 [부품] 버튼: 연결된 부품을 메인 화면 섹션에 표로 보여준다.
+      function loadPcbParts(id) {
         var p = lastPcbResults[id];
         if (!p) { setStatus('PCB 정보를 찾을 수 없습니다.'); return; }
+        currentPcbPartsPcbId = p.pcb_id;
         setText('pcbPartsLabel', p.project_name + ' / ' + p.pcb_name);
-        var listEl = document.getElementById('pcbPartsList');
+        var listEl = document.getElementById('pcbPartsResult');
         if (listEl) { listEl.innerHTML = '<div class="empty">불러오는 중...</div>'; }
-        var el = document.getElementById('pcbPartsModal');
-        if (el) { el.classList.add('show'); el.setAttribute('aria-hidden', 'false'); }
-        runServer('getPcbPartsDetailed', p.pcb_id, function (rows) {
-          var list = rows || [];
-          if (!list.length) {
-            if (listEl) { listEl.innerHTML = '<div class="empty">연결된 부품이 없습니다.</div>'; }
-            return;
-          }
-          var trs = '';
+        showTab('pcbparts');
+        runServer('getPcbPartsDetailed', p.pcb_id, renderPcbPartsTable);
+      }
+
+      // 현재 보고 있는 PCB의 사용 부품을 다시 불러와 표를 갱신한다(탭 전환 없이).
+      function reloadPcbParts() {
+        if (!currentPcbPartsPcbId) { return; }
+        runServer('getPcbPartsDetailed', currentPcbPartsPcbId, renderPcbPartsTable);
+      }
+
+      function renderPcbPartsTable(rows) {
+        var listEl = document.getElementById('pcbPartsResult');
+        if (!listEl) { return; }
+        var list = rows || [];
+        lastPcbPartsRows = {};
+        if (!list.length) {
+          listEl.innerHTML = '<div class="empty">연결된 부품이 없습니다.</div>';
+          return;
+        }
+        var trs = '';
+        for (var i = 0; i < list.length; i++) {
+          var r = list[i];
+          lastPcbPartsRows[r.link_id] = r;
+          var stock = filterJoin([
+            escapeHtml(r.quantity_level || ''),
+            (r.quantity === '' || r.quantity === undefined || r.quantity === null)
+              ? '' : (escapeHtml(r.quantity) + ' ' + escapeHtml(r.unit || ''))
+          ], '<br>') || '-';
+          var lid = escapeHtml(r.link_id);
+          trs += '<tr>'
+            + '<td data-action="part-open" data-id="' + escapeHtml(r.part_id) + '" title="클릭하면 부품 수정"><b>' + escapeHtml(r.part_name) + '</b></td>'
+            + '<td data-action="link-edit" data-id="' + lid + '" title="클릭하면 연결 수정">' + escapeHtml(r.refdes || '-') + '</td>'
+            + '<td data-action="link-edit" data-id="' + lid + '" title="클릭하면 연결 수정">' + (r.used_qty ? escapeHtml(r.used_qty) : '-') + '</td>'
+            + '<td>' + stock + '</td>'
+            + '<td>' + escapeHtml(r.location || '-') + '</td>'
+            + '<td>' + escapeHtml(r.memo || '-') + '</td>'
+            + '<td><div class="row-actions"><button type="button" class="danger" data-action="link-delete" data-id="' + lid + '">삭제</button></div></td>'
+            + '</tr>';
+        }
+        listEl.innerHTML = '<div class="table-wrap"><table class="result">'
+          + '<thead><tr><th>부품명</th><th>RefDes</th><th>사용</th><th>재고</th><th>위치</th><th>메모</th><th>작업</th></tr></thead>'
+          + '<tbody>' + trs + '</tbody></table></div>';
+      }
+
+      // 사용 부품 표에서 부품명을 누르면 그 부품을 불러와 수정 폼을 연다.
+      function openPartFromPcbParts(partId) {
+        if (!partId) { return; }
+        runServer('searchParts', partId, function (parts) {
+          var list = parts || [];
+          var match = null;
           for (var i = 0; i < list.length; i++) {
-            var r = list[i];
-            var stock = filterJoin([
-              escapeHtml(r.quantity_level || ''),
-              (r.quantity === '' || r.quantity === undefined || r.quantity === null)
-                ? '' : (escapeHtml(r.quantity) + ' ' + escapeHtml(r.unit || ''))
-            ], '<br>') || '-';
-            trs += '<tr>'
-              + '<td><b>' + escapeHtml(r.part_name) + '</b></td>'
-              + '<td>' + escapeHtml(r.refdes || '-') + '</td>'
-              + '<td>' + (r.used_qty ? escapeHtml(r.used_qty) : '-') + '</td>'
-              + '<td>' + stock + '</td>'
-              + '<td>' + escapeHtml(r.location || '-') + '</td>'
-              + '<td>' + escapeHtml(r.memo || '-') + '</td>'
-              + '</tr>';
+            if (String(list[i].part_id) === String(partId)) { match = list[i]; break; }
           }
-          if (listEl) {
-            listEl.innerHTML = '<div class="table-wrap"><table class="result">'
-              + '<thead><tr><th>부품명</th><th>RefDes</th><th>사용</th><th>재고</th><th>위치</th><th>메모</th></tr></thead>'
-              + '<tbody>' + trs + '</tbody></table></div>';
-          }
+          if (!match) { setStatus('부품을 찾을 수 없습니다: ' + partId); return; }
+          lastPartResults[match.part_id] = match;
+          fillPartForm(match.part_id);
         });
       }
 
-      function closePcbPartsModal() {
-        var el = document.getElementById('pcbPartsModal');
-        if (el) { el.classList.remove('show'); el.setAttribute('aria-hidden', 'true'); }
+      function bindPcbPartsActions() {
+        var container = document.getElementById('pcbPartsResult');
+        if (!container) { return; }
+        container.addEventListener('click', function (event) {
+          var btn = event.target;
+          while (btn && btn !== container && !btn.getAttribute('data-action')) { btn = btn.parentNode; }
+          if (!btn || btn === container) { return; }
+          var action = btn.getAttribute('data-action');
+          if (action === 'part-open') { openPartFromPcbParts(btn.getAttribute('data-id')); }
+          else if (action === 'link-edit') { openLinkEditFromPcbParts(btn.getAttribute('data-id')); }
+          else if (action === 'link-delete') { deletePcbLinkUI(btn.getAttribute('data-id')); }
+        });
+      }
+
+      // 사용 부품 표의 RefDes/사용 수량을 누르면 그 연결을 수정하는 팝업을 연다.
+      function openLinkEditFromPcbParts(linkId) {
+        var r = lastPcbPartsRows[linkId];
+        if (!r) { return; }
+        openLinkModal(r.part_id, r.part_name, {
+          link_id: r.link_id,
+          pcb_id: currentPcbPartsPcbId,
+          refdes: r.refdes,
+          used_qty: r.used_qty,
+          memo: r.memo
+        });
+      }
+
+      // PCB 사용 부품 목록에서 연결을 삭제(비활성)하고 목록을 갱신한다.
+      function deletePcbLinkUI(linkId) {
+        if (!linkId) { return; }
+        if (!window.confirm('이 부품 연결을 삭제하시겠습니까?')) { return; }
+        runServer('deletePartPcbLink', linkId, function () { reloadPcbParts(); });
       }
 
       function deletePcbUI(id) {
@@ -1317,13 +1393,14 @@
           else if (action === 'cat') { openCategoryModal(id); }
           else if (action === 'delete') { deletePartUI(id); }
           else if (action === 'pcb-edit') { fillEditFromPcb(id); }
-          else if (action === 'pcb-parts') { openPcbPartsModal(id); }
+          else if (action === 'pcb-parts') { loadPcbParts(id); }
           else if (action === 'pcb-delete') { deletePcbUI(id); }
         });
       }
 
       bindCardActions('partResults');
       bindCardActions('pcbResults');
+      bindPcbPartsActions();
       loadCategories();
       loadPcbProjects();
       fillLargeSelect('categoryLarge', '');
@@ -1358,8 +1435,6 @@
       window.openLinkModal = openLinkModal;
       window.closeLinkModal = closeLinkModal;
       window.saveLinkEdit = saveLinkEdit;
-      window.openPcbPartsModal = openPcbPartsModal;
-      window.closePcbPartsModal = closePcbPartsModal;
       window.updateStockCheck = updateStockCheck;
     </script>
   </body>
