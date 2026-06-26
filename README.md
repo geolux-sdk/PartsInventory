@@ -50,6 +50,13 @@ This creates these sheets and writes the first-row headers:
 
 Use `Parts`, not `Inventory`. `Parts` is a part master/search catalog, not a strict inventory ledger.
 
+> **Note:** The `Category` sheet is **not used** by the application. It is created
+> by `setupPartsInventory()` for legacy/reserved purposes only. Categories are
+> stored as free-text in the `Parts` columns (`category_large` / `category_medium`
+> / `category_small`), and the category search dropdowns are built by aggregating
+> the category combinations actually used by active parts (`getCategoryTree()`),
+> not from the `Category` sheet. Nothing reads from or writes to `Category`.
+
 ## Sidebar
 
 Reload the spreadsheet after saving `Code.gs`, then use:
@@ -179,6 +186,30 @@ This runs `refreshAllSearchText()` and regenerates `search_text` for all rows in
 When a part name changes, the denormalized `part_name` in `PartPCB` is updated
 automatically. When a project name or PCB name changes, the denormalized
 `project_name` / `pcb_name` in `PartPCB` are updated automatically.
+
+## Categories
+
+Categories are free-text fields on each part (`category_large` / `category_medium`
+/ `category_small`); there is no category master list (see the note under
+"Initial Sheet Creation" about the unused `Category` sheet). The category search
+dropdowns are built from the combinations actually used by active parts.
+
+To keep every part findable by category (parts with blank categories can only be
+found by slow full-text search), blank categories are filled with defaults on
+save:
+
+- `category_large` → `부품`
+- `category_medium` → `기타`
+- `category_small` → `기타`
+
+Each field defaults independently, and the defaults are applied on add, edit, and
+the category-only edit. For parts that already had blank categories before this
+behavior existed, run the one-time backfill from the menu:
+
+`PartsInventory` > `빈 분류 기본값 채우기`
+
+This runs `backfillCategoryDefaults()`, which fills blank category fields on all
+existing `Parts` rows (active or not) and regenerates their `search_text`.
 
 ## Location Format
 
