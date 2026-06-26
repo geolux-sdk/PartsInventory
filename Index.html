@@ -137,9 +137,9 @@
         <div class="display-row">부품: <b id="catModalPartName">-</b></div>
         <input type="hidden" id="catModalPartId">
         <label>대분류</label>
-        <select id="catModalLarge" onchange="populateCatModalMedium()"></select>
+        <select id="catModalLarge" onchange="onCatModalLargeChange()"></select>
         <label>중분류</label>
-        <input id="catModalMedium" list="catModalMediumOptions" placeholder="기존 중분류 선택 또는 새로 입력" onchange="populateCatModalSmall()">
+        <input id="catModalMedium" list="catModalMediumOptions" placeholder="기존 중분류 선택 또는 새로 입력" onchange="onCatModalMediumChange()">
         <datalist id="catModalMediumOptions"></datalist>
         <label>소분류</label>
         <input id="catModalSmall" list="catModalSmallOptions" placeholder="기존 소분류 선택 또는 새로 입력">
@@ -885,6 +885,20 @@
         populateCatModalSmall();
       }
 
+      // 대분류를 바꾸면 중/소분류 칸을 비운다. (값이 남아 있으면 datalist가
+      // 그 값과 일치하는 후보만 보여주므로 전체 후보가 안 보인다)
+      function onCatModalLargeChange() {
+        setField('catModalMedium', '');
+        setField('catModalSmall', '');
+        populateCatModalMedium();
+      }
+
+      // 중분류를 바꾸면 소분류 칸을 비우고 후보를 다시 채운다.
+      function onCatModalMediumChange() {
+        setField('catModalSmall', '');
+        populateCatModalSmall();
+      }
+
       // 선택된 대분류(+중분류)에 이미 쓰인 소분류 후보로 datalist를 채운다.
       function populateCatModalSmall() {
         var large = fieldValue('catModalLarge');
@@ -1156,6 +1170,8 @@
       window.saveCategoryEdit = saveCategoryEdit;
       window.populateCatModalMedium = populateCatModalMedium;
       window.populateCatModalSmall = populateCatModalSmall;
+      window.onCatModalLargeChange = onCatModalLargeChange;
+      window.onCatModalMediumChange = onCatModalMediumChange;
       window.searchPcbsUI = searchPcbsUI;
       window.resetPcbSearch = resetPcbSearch;
       window.addPcb = addPcb;

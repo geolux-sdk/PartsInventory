@@ -249,11 +249,10 @@ function getParts() {
 
 function searchParts(keyword) {
   try {
-    const parts = searchRecords_(SHEET_NAMES.PARTS, PART_SEARCH_FIELDS, keyword)
-      .map((part) => {
-        const usage = findPartUsage_(part.part_id, '');
-        return Object.assign({}, part, { used_pcbs: usage });
-      });
+    const matched = searchRecords_(SHEET_NAMES.PARTS, PART_SEARCH_FIELDS, keyword);
+    const usageMap = buildPartUsageMap_();
+    const parts = matched.map((part) =>
+      Object.assign({}, part, { used_pcbs: usageMap[normalizeText_(part.part_id)] || [] }));
     return success_('부품 검색을 완료했습니다.', parts);
   } catch (error) {
     return failure_('부품 검색 중 오류가 발생했습니다.', error);
@@ -309,8 +308,9 @@ function searchPartsByCategory(filter) {
         return true;
       });
 
+    const usageMap = buildPartUsageMap_();
     const parts = limitResults_(sortByRecentlyUpdated_(matched))
-      .map((part) => Object.assign({}, part, { used_pcbs: findPartUsage_(part.part_id, '') }));
+      .map((part) => Object.assign({}, part, { used_pcbs: usageMap[normalizeText_(part.part_id)] || [] }));
     return success_('분류 검색을 완료했습니다.', parts);
   } catch (error) {
     return failure_('분류 검색 중 오류가 발생했습니다.', error);
@@ -976,6 +976,25 @@ function normalizeSearchToken_(value) {
     .trim()
     .toLowerCase()
     .replace(/\s+/g, ' ');
+}
+
+// PartPCB를 한 번만 읽어 part_id별 활성 링크 목록으로 묶는다.
+// 검색 결과 부품마다 시트를 다시 읽는 비용(O(n*m))을 없애기 위함.
+function buildPartUsageMap_() {
+  const map = {};
+  getRecords_(SHEET_NAMES.PART_PCB)
+    .filter((link) => isActive_(link))
+    .forEach((link) => {
+      const pid = normalizeText_(link.part_id);
+      if (!pid) {
+        return;
+      }
+      if (!map[pid]) {
+        map[pid] = [];
+      }
+      map[pid].push(link);
+    });
+  return map;
 }
 
 function findPartUsage_(partId, keyword) {
