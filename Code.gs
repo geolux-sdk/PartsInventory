@@ -510,11 +510,7 @@ function getPcbs() {
 
 function searchPcbs(keyword) {
   try {
-    const pcbs = searchRecords_(SHEET_NAMES.PCB, PCB_SEARCH_FIELDS, keyword)
-      .map((pcb) => {
-        const parts = findPcbParts_(pcb.pcb_id, '');
-        return Object.assign({}, pcb, { used_parts: parts });
-      });
+    const pcbs = searchRecords_(SHEET_NAMES.PCB, PCB_SEARCH_FIELDS, keyword);
     return success_('PCB 검색을 완료했습니다.', pcbs);
   } catch (error) {
     return failure_('PCB 검색 중 오류가 발생했습니다.', error);
