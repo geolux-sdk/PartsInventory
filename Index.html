@@ -1106,6 +1106,13 @@
         return isNaN(t) ? -Infinity : t;
       }
 
+      // 서버가 "yyyy-MM-dd HH:mm:ss"로 줄 수 있어 date 입력칸/표시는 앞 10자만 쓴다.
+      function toDateInputValue(v) {
+        var s = String(v === undefined || v === null ? '' : v).trim();
+        var m = s.match(/^\d{4}-\d{2}-\d{2}/);
+        return m ? m[0] : '';
+      }
+
       // 제조일 내림차순(최근이 위)으로 정렬한 새 배열을 반환한다.
       function sortByPcbDateDesc(list) {
         return (list || []).slice().sort(function (a, b) {
@@ -1134,7 +1141,7 @@
           rows += '<tr>'
             + '<td><b>' + escapeHtml(pcb.project_name) + '</b><br>' + escapeHtml(pcb.pcb_name) + '</td>'
             + '<td>' + escapeHtml(pcb.pcb_version || '-') + '</td>'
-            + '<td>' + escapeHtml(pcb.pcb_date || '-') + '</td>'
+            + '<td>' + escapeHtml(toDateInputValue(pcb.pcb_date) || '-') + '</td>'
             + '<td>' + escapeHtml(pcb.manufacturer || '-') + '</td>'
             + '<td>' + detail + '</td>'
             + '<td><div class="row-actions">'
@@ -1157,7 +1164,7 @@
         setField('projectName', p.project_name);
         setField('pcbName', p.pcb_name);
         setField('pcbVersion', p.pcb_version);
-        setField('pcbDate', p.pcb_date);
+        setField('pcbDate', toDateInputValue(p.pcb_date));
         setField('pcbManufacturer', p.manufacturer);
         setField('pcbPurpose', p.purpose);
         setField('pcbDescription', p.description);
