@@ -1,2 +1,8 @@
 # 데이터 이전(import) 산출물 — git 추적 제외
 migration/
+
+# 웹 앱 접속 URL 등 비공개 로컬 메모 — git 추적 제외
+*.local.md
+
+# 로컬 도구 설정 — git 추적 제외
+.claude/
