@@ -137,11 +137,13 @@
         <div class="display-row">부품: <b id="catModalPartName">-</b></div>
         <input type="hidden" id="catModalPartId">
         <label>대분류</label>
-        <input id="catModalLarge" placeholder="(비우면 미정)">
+        <select id="catModalLarge" onchange="populateCatModalMedium()"></select>
         <label>중분류</label>
-        <input id="catModalMedium">
+        <input id="catModalMedium" list="catModalMediumOptions" placeholder="기존 중분류 선택 또는 새로 입력" onchange="populateCatModalSmall()">
+        <datalist id="catModalMediumOptions"></datalist>
         <label>소분류</label>
-        <input id="catModalSmall">
+        <input id="catModalSmall" list="catModalSmallOptions" placeholder="기존 소분류 선택 또는 새로 입력">
+        <datalist id="catModalSmallOptions"></datalist>
         <div class="btn-row">
           <button type="button" onclick="saveCategoryEdit()">저장</button>
           <button type="button" class="ghost" onclick="closeCategoryModal()">취소</button>
@@ -174,7 +176,7 @@
           <div class="subtle">
             <h3 style="margin-top:0">분류로 검색</h3>
             <div class="grid3">
-              <select id="catSearchLarge" onchange="populateCatMedium()"><option value="">(대분류 전체)</option></select>
+              <select id="catSearchLarge" onchange="populateCatMedium()"></select>
               <select id="catSearchMedium" onchange="populateCatSmall()"><option value="">(중분류 전체)</option></select>
               <select id="catSearchSmall"><option value="">(소분류 전체)</option></select>
             </div>
@@ -223,7 +225,7 @@
           <label>보관 위치</label>
           <input id="location" placeholder="예: 1-A, 2-C, 10-D">
           <div class="grid3">
-            <div><label>대분류</label><input id="categoryLarge" placeholder="(비우면 미정)"></div>
+            <div><label>대분류</label><select id="categoryLarge"></select></div>
             <div><label>중분류</label><input id="categoryMedium"></div>
             <div><label>소분류</label><input id="categorySmall"></div>
           </div>
@@ -387,6 +389,11 @@
       var lastPartResults = {};
       var lastPcbResults = {};
       var categoryData = [];
+      // 대분류 고정 목록 (코드에서 관리). 부품의 대분류는 이 목록에서만 선택한다.
+      var categoryLargeOptions = [
+        '공구/장비', '기계부품', '기타', '미정', '부품', '소모품',
+        '저항', '캐패시터', '컨넥터', '케이블', '파워,충전기,어댑터'
+      ];
 
       function setStatus(message) {
         var el = document.getElementById('status');
@@ -591,19 +598,63 @@
           + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
       }
 
+      /* ===== 대분류 고정 목록 select ===== */
+
+      // 고정 대분류 목록(+ 현재값)으로 select를 채운다. 목록에 없는 기존 값은
+      // 데이터 보존을 위해 끝에 추가한다. 빈 값이면 '미정'을 기본 선택한다.
+      function fillLargeSelect(selectId, currentValue) {
+        var el = document.getElementById(selectId);
+        if (!el) { return; }
+        var opts = categoryLargeOptions.slice();
+        if (opts.indexOf('미정') === -1) { opts.push('미정'); }
+        var cur = String(currentValue === undefined || currentValue === null ? '' : currentValue).trim();
+        if (cur && opts.indexOf(cur) === -1) { opts.push(cur); }
+        var html = '';
+        for (var i = 0; i < opts.length; i++) {
+          html += '<option>' + escapeHtml(opts[i]) + '</option>';
+        }
+        el.innerHTML = html;
+        el.value = cur || '미정';
+      }
+
       /* ===== 분류 드롭다운 ===== */
 
       function loadCategories() {
+        // 다시 불러올 때 사용자가 골라둔 검색 분류 선택을 보존한다.
+        var prevLarge = fieldValue('catSearchLarge');
+        var prevMedium = fieldValue('catSearchMedium');
+        var prevSmall = fieldValue('catSearchSmall');
         google.script.run
           .withSuccessHandler(function (raw) {
             var res = parseResult(raw);
             if (res && res.success && res.data) {
               categoryData = res.data;
               populateCatLarge();
+              restoreCatSelection(prevLarge, prevMedium, prevSmall);
             }
           })
           .withFailureHandler(function () { /* 분류 로드 실패는 조용히 무시 */ })
           .getCategoryTree();
+      }
+
+      function optionExists(selectEl, value) {
+        if (!selectEl) { return false; }
+        for (var i = 0; i < selectEl.options.length; i++) {
+          if (selectEl.options[i].value === value) { return true; }
+        }
+        return false;
+      }
+
+      // 대→중→소 순서로 옵션을 다시 만들면서 이전 선택을 가능한 한 복원한다.
+      function restoreCatSelection(large, medium, small) {
+        var elL = document.getElementById('catSearchLarge');
+        if (elL && large && optionExists(elL, large)) { elL.value = large; }
+        populateCatMedium();
+        var elM = document.getElementById('catSearchMedium');
+        if (elM && medium && optionExists(elM, medium)) { elM.value = medium; }
+        populateCatSmall();
+        var elS = document.getElementById('catSearchSmall');
+        if (elS && small && optionExists(elS, small)) { elS.value = small; }
       }
 
       function uniqueSorted(values) {
@@ -628,7 +679,20 @@
       function populateCatLarge() {
         var larges = [];
         for (var i = 0; i < categoryData.length; i++) { larges.push(categoryData[i].category_large); }
-        fillSelect('catSearchLarge', uniqueSorted(larges), '(대분류 전체)');
+        var sorted = uniqueSorted(larges);
+        // '미정'을 맨 위로 올리고, '(대분류 전체)' 옵션은 두지 않는다.
+        var ordered = ['미정'];
+        for (var k = 0; k < sorted.length; k++) {
+          if (sorted[k] !== '미정') { ordered.push(sorted[k]); }
+        }
+        var el = document.getElementById('catSearchLarge');
+        if (el) {
+          var html = '';
+          for (var m = 0; m < ordered.length; m++) {
+            html += '<option>' + escapeHtml(ordered[m]) + '</option>';
+          }
+          el.innerHTML = html;
+        }
         populateCatMedium();
       }
 
@@ -669,7 +733,7 @@
         setField('quantityLevel', p.quantity_level || '미확인');
         setField('unit', p.unit || 'pcs');
         setField('location', p.location);
-        setField('categoryLarge', p.category_large);
+        fillLargeSelect('categoryLarge', p.category_large);
         setField('categoryMedium', p.category_medium);
         setField('categorySmall', p.category_small);
         setField('manufacturer', p.manufacturer);
@@ -699,11 +763,12 @@
       }
 
       function newPart() {
-        var ids = ['formPartId', 'partName', 'partAlias', 'quantity', 'location', 'categoryLarge',
+        var ids = ['formPartId', 'partName', 'partAlias', 'quantity', 'location',
           'categoryMedium', 'categorySmall', 'manufacturer', 'packageName', 'spec', 'partMemo',
           'mountingType', 'value', 'voltage', 'current', 'power', 'tolerance', 'partInterface',
           'datasheetUrl', 'purchaseUrl', 'supplier', 'price', 'description'];
         for (var i = 0; i < ids.length; i++) { setField(ids[i], ''); }
+        fillLargeSelect('categoryLarge', '');
         setField('trackLevel', 'B');
         setField('quantityLevel', '미확인');
         setField('unit', 'pcs');
@@ -795,14 +860,55 @@
 
       /* ===== 분류만 수정하는 팝업 ===== */
 
+      // datalist에 후보 값을 채운다.
+      function fillDatalist(datalistId, values) {
+        var el = document.getElementById(datalistId);
+        if (!el) { return; }
+        var html = '';
+        for (var i = 0; i < values.length; i++) {
+          html += '<option value="' + escapeHtml(values[i]) + '"></option>';
+        }
+        el.innerHTML = html;
+      }
+
+      // 선택된 대분류에 이미 쓰인 중분류 후보로 datalist를 채운다(자동완성).
+      function populateCatModalMedium() {
+        var large = fieldValue('catModalLarge');
+        var meds = [];
+        for (var i = 0; i < categoryData.length; i++) {
+          var c = categoryData[i];
+          if ((!large || c.category_large === large) && c.category_medium) {
+            meds.push(c.category_medium);
+          }
+        }
+        fillDatalist('catModalMediumOptions', uniqueSorted(meds));
+        populateCatModalSmall();
+      }
+
+      // 선택된 대분류(+중분류)에 이미 쓰인 소분류 후보로 datalist를 채운다.
+      function populateCatModalSmall() {
+        var large = fieldValue('catModalLarge');
+        var medium = fieldValue('catModalMedium');
+        var sms = [];
+        for (var i = 0; i < categoryData.length; i++) {
+          var c = categoryData[i];
+          if ((!large || c.category_large === large) &&
+              (!medium || c.category_medium === medium) && c.category_small) {
+            sms.push(c.category_small);
+          }
+        }
+        fillDatalist('catModalSmallOptions', uniqueSorted(sms));
+      }
+
       function openCategoryModal(id) {
         var p = lastPartResults[id];
         if (!p) { setStatus('부품 정보를 찾을 수 없습니다.'); return; }
         setField('catModalPartId', p.part_id);
         setText('catModalPartName', p.part_name);
-        setField('catModalLarge', p.category_large);
+        fillLargeSelect('catModalLarge', p.category_large);
         setField('catModalMedium', p.category_medium);
         setField('catModalSmall', p.category_small);
+        populateCatModalMedium();
         var el = document.getElementById('catModal');
         if (el) { el.classList.add('show'); el.setAttribute('aria-hidden', 'false'); }
       }
@@ -823,7 +929,7 @@
         }, function () {
           closeCategoryModal();
           loadCategories();
-          searchPartsUI();
+          searchByCategory();
         });
       }
 
@@ -1030,6 +1136,7 @@
       bindCardActions('partResults');
       bindCardActions('pcbResults');
       loadCategories();
+      fillLargeSelect('categoryLarge', '');
 
       // onclick 대상 함수 전역 등록
       window.showTab = showTab;
@@ -1047,6 +1154,8 @@
       window.openCategoryModal = openCategoryModal;
       window.closeCategoryModal = closeCategoryModal;
       window.saveCategoryEdit = saveCategoryEdit;
+      window.populateCatModalMedium = populateCatModalMedium;
+      window.populateCatModalSmall = populateCatModalSmall;
       window.searchPcbsUI = searchPcbsUI;
       window.resetPcbSearch = resetPcbSearch;
       window.addPcb = addPcb;
