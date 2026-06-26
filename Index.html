@@ -137,11 +137,11 @@
         <div class="display-row">부품: <b id="catModalPartName">-</b></div>
         <input type="hidden" id="catModalPartId">
         <label>대분류</label>
-        <input id="catModalLarge" placeholder="(비우면 부품)">
+        <input id="catModalLarge" placeholder="(비우면 미정)">
         <label>중분류</label>
-        <input id="catModalMedium" placeholder="(비우면 기타)">
+        <input id="catModalMedium">
         <label>소분류</label>
-        <input id="catModalSmall" placeholder="(비우면 기타)">
+        <input id="catModalSmall">
         <div class="btn-row">
           <button type="button" onclick="saveCategoryEdit()">저장</button>
           <button type="button" class="ghost" onclick="closeCategoryModal()">취소</button>
@@ -223,9 +223,9 @@
           <label>보관 위치</label>
           <input id="location" placeholder="예: 1-A, 2-C, 10-D">
           <div class="grid3">
-            <div><label>대분류</label><input id="categoryLarge" placeholder="(비우면 부품)"></div>
-            <div><label>중분류</label><input id="categoryMedium" placeholder="(비우면 기타)"></div>
-            <div><label>소분류</label><input id="categorySmall" placeholder="(비우면 기타)"></div>
+            <div><label>대분류</label><input id="categoryLarge" placeholder="(비우면 미정)"></div>
+            <div><label>중분류</label><input id="categoryMedium"></div>
+            <div><label>소분류</label><input id="categorySmall"></div>
           </div>
           <div class="grid2">
             <div><label>제조사</label><input id="manufacturer"></div>

@@ -194,22 +194,12 @@ Categories are free-text fields on each part (`category_large` / `category_mediu
 "Initial Sheet Creation" about the unused `Category` sheet). The category search
 dropdowns are built from the combinations actually used by active parts.
 
-To keep every part findable by category (parts with blank categories can only be
-found by slow full-text search), blank categories are filled with defaults on
-save:
+To keep every part findable by category (parts with a blank large category can
+only be found by slow full-text search), a blank `category_large` is filled with
+`미정` on save. The medium and small categories are left blank if not provided.
 
-- `category_large` → `부품`
-- `category_medium` → `기타`
-- `category_small` → `기타`
-
-Each field defaults independently, and the defaults are applied on add, edit, and
-the category-only edit. For parts that already had blank categories before this
-behavior existed, run the one-time backfill from the menu:
-
-`PartsInventory` > `빈 분류 기본값 채우기`
-
-This runs `backfillCategoryDefaults()`, which fills blank category fields on all
-existing `Parts` rows (active or not) and regenerates their `search_text`.
+This is applied on add, edit, and the category-only edit. Parts that already had
+a blank large category keep it until the next time they are saved.
 
 ## Location Format
 

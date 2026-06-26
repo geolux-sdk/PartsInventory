@@ -157,11 +157,9 @@ const SEARCH_TEXT_FIELDS = Object.freeze({
 const STOCK_LEVELS = ['없음', '소량', '보통', '충분', '미확인'];
 const TRACK_LEVELS = ['A', 'B', 'C'];
 
-// 분류가 비어 있는 부품은 분류 검색에 잡히지 않아 느린 전체 검색에 의존하게 된다.
-// 빈 분류는 아래 기본값으로 채워 항상 분류로 묶이도록 한다.
-const DEFAULT_CATEGORY_LARGE = '부품';
-const DEFAULT_CATEGORY_MEDIUM = '기타';
-const DEFAULT_CATEGORY_SMALL = '기타';
+// 대분류가 비어 있는 부품은 분류 검색에 잡히지 않아 느린 전체 검색에 의존하게 된다.
+// 빈 대분류는 아래 기본값으로 채워 항상 분류로 묶이도록 한다. (중/소분류는 비워 둠)
+const DEFAULT_CATEGORY_LARGE = '미정';
 
 const MAX_SEARCH_RESULTS = 50;
 const LOCK_TIMEOUT_MS = 30000;
@@ -172,7 +170,6 @@ function onOpen() {
     .addItem('초기 설정', 'setupPartsInventory')
     .addItem('사이드바 열기', 'openSidebar')
     .addItem('search_text 재생성', 'refreshAllSearchText')
-    .addItem('빈 분류 기본값 채우기', 'backfillCategoryDefaults')
     .addToUi();
 }
 
@@ -216,46 +213,6 @@ function refreshAllSearchText() {
     });
   } catch (error) {
     return failure_('search_text 재생성 중 오류가 발생했습니다.', error);
-  }
-}
-
-// 기존 Parts 중 분류가 비어 있는 행을 기본값(부품/기타/기타)으로 일괄 채운다.
-// active 여부와 상관없이 모든 행을 대상으로 하며, 바뀐 행의 search_text도 갱신한다.
-function backfillCategoryDefaults() {
-  try {
-    return withDocumentLock_(() => {
-      const sheet = getSheet_(SHEET_NAMES.PARTS);
-      const headers = getHeaders_(sheet);
-      const lastRow = sheet.getLastRow();
-      if (lastRow < 2) {
-        return success_('보정할 부품이 없습니다.', { updated: 0 });
-      }
-
-      const searchTextIndex = headers.indexOf('search_text');
-      const range = sheet.getRange(2, 1, lastRow - 1, headers.length);
-      const rows = range.getValues();
-      let updated = 0;
-
-      rows.forEach((row, rowOffset) => {
-        const record = rowToObject_(row, headers);
-        if (hasValue_(record.category_large) && hasValue_(record.category_medium) && hasValue_(record.category_small)) {
-          return;
-        }
-        applyCategoryDefaults_(record);
-        if (searchTextIndex !== -1) {
-          record.search_text = buildSearchText_(record, PART_SEARCH_FIELDS);
-        }
-        rows[rowOffset] = objectToRow_(record, headers);
-        updated += 1;
-      });
-
-      if (updated > 0) {
-        range.setValues(rows);
-      }
-      return success_('빈 분류를 기본값으로 채웠습니다. (' + updated + '건)', { updated: updated });
-    });
-  } catch (error) {
-    return failure_('빈 분류 기본값 채우기 중 오류가 발생했습니다.', error);
   }
 }
 
@@ -1134,14 +1091,11 @@ function defaultActive_(value, fallback) {
   return isActive_({ active: value });
 }
 
-// 빈 분류 항목을 기본값으로 채운다. record를 직접 수정하고 그대로 반환한다.
+// 빈 대분류를 기본값으로 채운다. 중/소분류는 그대로 둔다.
+// record를 직접 수정하고 그대로 반환한다.
 function applyCategoryDefaults_(record) {
   record.category_large = hasValue_(record.category_large)
     ? String(record.category_large).trim() : DEFAULT_CATEGORY_LARGE;
-  record.category_medium = hasValue_(record.category_medium)
-    ? String(record.category_medium).trim() : DEFAULT_CATEGORY_MEDIUM;
-  record.category_small = hasValue_(record.category_small)
-    ? String(record.category_small).trim() : DEFAULT_CATEGORY_SMALL;
   return record;
 }
 
