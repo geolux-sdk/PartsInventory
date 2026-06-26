@@ -732,6 +732,38 @@ function searchPartUsage(partIdOrKeyword) {
   }
 }
 
+// 특정 PCB에 연결된 부품 목록을, 각 부품의 현재 재고(수량/상태/위치)와 합쳐 반환한다.
+// PCB 사용 부품 팝업에서 표로 보여주기 위해 사용한다.
+function getPcbPartsDetailed(pcbId) {
+  try {
+    if (!pcbId) {
+      throw new Error('pcb_id가 필요합니다.');
+    }
+    const links = findPcbParts_(String(pcbId).trim(), '');
+    const partMap = {};
+    getRecords_(SHEET_NAMES.PARTS).forEach((part) => {
+      partMap[normalizeText_(part.part_id)] = part;
+    });
+    const rows = links.map((link) => {
+      const part = partMap[normalizeText_(link.part_id)] || {};
+      return {
+        part_id: link.part_id,
+        part_name: link.part_name,
+        refdes: link.refdes,
+        used_qty: link.used_qty,
+        memo: link.memo,
+        quantity: part.quantity,
+        quantity_level: part.quantity_level,
+        unit: part.unit,
+        location: part.location
+      };
+    });
+    return success_('PCB 사용 부품을 불러왔습니다.', rows);
+  } catch (error) {
+    return failure_('PCB 사용 부품을 불러올 수 없습니다.', error);
+  }
+}
+
 function searchPcbParts(pcbIdOrKeyword) {
   try {
     const keyword = String(pcbIdOrKeyword || '').trim();

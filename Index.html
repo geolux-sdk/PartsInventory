@@ -123,6 +123,22 @@
         width: 100%; max-width: 360px; background: #fff;
         border: 1px solid #d7dce2; border-radius: 8px; padding: 16px;
         box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+        max-height: 85vh; overflow-y: auto;
+      }
+
+      /* 인쇄 시 PCB 사용 부품 팝업 내용만 출력한다. */
+      @media print {
+        body * { visibility: hidden; }
+        #pcbPartsModal, #pcbPartsModal * { visibility: visible; }
+        #pcbPartsModal {
+          display: block; position: absolute; inset: 0; padding: 0; background: #fff;
+        }
+        #pcbPartsModal .modal-box {
+          max-width: none; max-height: none; overflow: visible;
+          border: none; box-shadow: none; padding: 0;
+        }
+        #pcbPartsModal .btn-row { display: none; }
+        table.result th { white-space: normal; }
       }
     </style>
   </head>
@@ -172,11 +188,12 @@
     </div>
 
     <div class="modal" id="pcbPartsModal" aria-hidden="true">
-      <div class="modal-box">
+      <div class="modal-box" style="max-width:620px">
         <h3 style="margin-top:0">PCB 사용 부품</h3>
         <div class="display-row">PCB: <b id="pcbPartsLabel">-</b></div>
         <div id="pcbPartsList"><div class="empty">-</div></div>
         <div class="btn-row">
+          <button type="button" onclick="window.print()">인쇄</button>
           <button type="button" class="ghost" onclick="closePcbPartsModal()">닫기</button>
         </div>
       </div>
@@ -1165,17 +1182,34 @@
         if (listEl) { listEl.innerHTML = '<div class="empty">불러오는 중...</div>'; }
         var el = document.getElementById('pcbPartsModal');
         if (el) { el.classList.add('show'); el.setAttribute('aria-hidden', 'false'); }
-        runServer('searchPcbParts', p.pcb_id, function (links) {
-          var list = links || [];
-          var html = '';
-          for (var i = 0; i < list.length; i++) {
-            var link = list[i];
-            var qty = link.used_qty ? ' x' + escapeHtml(link.used_qty) : '';
-            var memo = link.memo ? ' — ' + escapeHtml(link.memo) : '';
-            html += '<div class="display-row"><b>' + escapeHtml(link.part_name) + '</b> ('
-              + escapeHtml(link.refdes) + ')' + qty + memo + '</div>';
+        runServer('getPcbPartsDetailed', p.pcb_id, function (rows) {
+          var list = rows || [];
+          if (!list.length) {
+            if (listEl) { listEl.innerHTML = '<div class="empty">연결된 부품이 없습니다.</div>'; }
+            return;
           }
-          if (listEl) { listEl.innerHTML = html || '<div class="empty">연결된 부품이 없습니다.</div>'; }
+          var trs = '';
+          for (var i = 0; i < list.length; i++) {
+            var r = list[i];
+            var stock = filterJoin([
+              escapeHtml(r.quantity_level || ''),
+              (r.quantity === '' || r.quantity === undefined || r.quantity === null)
+                ? '' : (escapeHtml(r.quantity) + ' ' + escapeHtml(r.unit || ''))
+            ], '<br>') || '-';
+            trs += '<tr>'
+              + '<td><b>' + escapeHtml(r.part_name) + '</b></td>'
+              + '<td>' + escapeHtml(r.refdes || '-') + '</td>'
+              + '<td>' + (r.used_qty ? escapeHtml(r.used_qty) : '-') + '</td>'
+              + '<td>' + stock + '</td>'
+              + '<td>' + escapeHtml(r.location || '-') + '</td>'
+              + '<td>' + escapeHtml(r.memo || '-') + '</td>'
+              + '</tr>';
+          }
+          if (listEl) {
+            listEl.innerHTML = '<div class="table-wrap"><table class="result">'
+              + '<thead><tr><th>부품명</th><th>RefDes</th><th>사용</th><th>재고</th><th>위치</th><th>메모</th></tr></thead>'
+              + '<tbody>' + trs + '</tbody></table></div>';
+          }
         });
       }
 
