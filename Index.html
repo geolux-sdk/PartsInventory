@@ -184,6 +184,36 @@
       </div>
     </div>
 
+    <div class="modal" id="stockModal" aria-hidden="true">
+      <div class="modal-box">
+        <h3 style="margin-top:0">재고 확인 / 보정</h3>
+        <div class="display-row">부품: <b id="stockModalPartName">-</b></div>
+        <input type="hidden" id="stockModalPartId">
+        <div class="display-row">기존 수량: <b id="stockModalOldQuantity">-</b> / 기존 상태: <b id="stockModalOldQuantityLevel">-</b></div>
+        <div class="grid2">
+          <div><label>새 수량</label><input id="stockModalNewQuantity" type="number"></div>
+          <div>
+            <label>새 수량 상태</label>
+            <select id="stockModalNewQuantityLevel">
+              <option>없음</option><option>소량</option><option>보통</option><option>충분</option><option selected>미확인</option>
+            </select>
+          </div>
+        </div>
+        <label>보관 위치</label>
+        <input id="stockModalLocation" placeholder="예: 1-A, 2-C, 10-D">
+        <label>사유</label>
+        <input id="stockModalReason" value="실사/확인/보정">
+        <label>확인자</label>
+        <input id="stockModalCheckedBy">
+        <label>메모</label>
+        <textarea id="stockModalMemo"></textarea>
+        <div class="btn-row">
+          <button type="button" onclick="saveStockModal()">재고 기록</button>
+          <button type="button" class="ghost" onclick="closeStockModal()">취소</button>
+        </div>
+      </div>
+    </div>
+
     <main>
       <h1>PartsInventory</h1>
       <div class="status" id="status">준비됨</div>
@@ -1240,8 +1270,8 @@
             + '<td data-action="part-open" data-id="' + escapeHtml(r.part_id) + '" title="클릭하면 부품 수정"><b>' + escapeHtml(r.part_name) + '</b></td>'
             + '<td data-action="link-edit" data-id="' + lid + '" title="클릭하면 연결 수정">' + escapeHtml(r.refdes || '-') + '</td>'
             + '<td data-action="link-edit" data-id="' + lid + '" title="클릭하면 연결 수정">' + (r.used_qty ? escapeHtml(r.used_qty) : '-') + '</td>'
-            + '<td>' + stock + '</td>'
-            + '<td>' + escapeHtml(r.location || '-') + '</td>'
+            + '<td data-action="stock-open" data-id="' + lid + '" title="클릭하면 재고 확인">' + stock + '</td>'
+            + '<td data-action="stock-open" data-id="' + lid + '" title="클릭하면 재고 확인">' + escapeHtml(r.location || '-') + '</td>'
             + '<td>' + escapeHtml(r.memo || '-') + '</td>'
             + '<td><div class="row-actions"><button type="button" class="danger" data-action="link-delete" data-id="' + lid + '">삭제</button></div></td>'
             + '</tr>';
@@ -1276,7 +1306,49 @@
           var action = btn.getAttribute('data-action');
           if (action === 'part-open') { openPartFromPcbParts(btn.getAttribute('data-id')); }
           else if (action === 'link-edit') { openLinkEditFromPcbParts(btn.getAttribute('data-id')); }
+          else if (action === 'stock-open') { openStockFromPcbParts(btn.getAttribute('data-id')); }
           else if (action === 'link-delete') { deletePcbLinkUI(btn.getAttribute('data-id')); }
+        });
+      }
+
+      // 사용 부품 표의 재고/위치를 누르면 재고 확인 팝업을 연다.
+      function openStockFromPcbParts(linkId) {
+        var r = lastPcbPartsRows[linkId];
+        if (!r) { return; }
+        setField('stockModalPartId', r.part_id);
+        setText('stockModalPartName', r.part_name);
+        setText('stockModalOldQuantity', r.quantity);
+        setText('stockModalOldQuantityLevel', r.quantity_level);
+        setField('stockModalNewQuantity', r.quantity);
+        setField('stockModalNewQuantityLevel', r.quantity_level || '미확인');
+        setField('stockModalLocation', r.location);
+        setField('stockModalReason', '실사/확인/보정');
+        setField('stockModalCheckedBy', '');
+        setField('stockModalMemo', '');
+        var el = document.getElementById('stockModal');
+        if (el) { el.classList.add('show'); el.setAttribute('aria-hidden', 'false'); }
+      }
+
+      function closeStockModal() {
+        var el = document.getElementById('stockModal');
+        if (el) { el.classList.remove('show'); el.setAttribute('aria-hidden', 'true'); }
+      }
+
+      // 재고 확인 팝업에서 기록한다. 성공하면 닫고 사용 부품 표를 갱신한다.
+      function saveStockModal() {
+        var pid = fieldValue('stockModalPartId');
+        if (!pid) { setStatus('재고 확인할 부품을 찾을 수 없습니다.'); return; }
+        runServer('updateStockCheck', {
+          part_id: pid,
+          new_quantity: fieldValue('stockModalNewQuantity'),
+          new_quantity_level: fieldValue('stockModalNewQuantityLevel'),
+          location: fieldValue('stockModalLocation'),
+          reason: fieldValue('stockModalReason'),
+          checked_by: fieldValue('stockModalCheckedBy'),
+          memo: fieldValue('stockModalMemo')
+        }, function () {
+          closeStockModal();
+          reloadPcbParts();
         });
       }
 
@@ -1435,6 +1507,8 @@
       window.openLinkModal = openLinkModal;
       window.closeLinkModal = closeLinkModal;
       window.saveLinkEdit = saveLinkEdit;
+      window.closeStockModal = closeStockModal;
+      window.saveStockModal = saveStockModal;
       window.updateStockCheck = updateStockCheck;
     </script>
   </body>
