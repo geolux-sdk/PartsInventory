@@ -219,9 +219,9 @@
       <div class="status" id="status">준비됨</div>
 
       <div class="tabs">
-        <button type="button" class="tab-btn active" id="tabbtn-quick" onclick="showTab('quick')">빠른 검색</button>
-        <button type="button" class="tab-btn" id="tabbtn-part" onclick="showTab('part')">부품 등록/수정</button>
-        <button type="button" class="tab-btn" id="tabbtn-pcb" onclick="showTab('pcb')">PCB/프로젝트</button>
+        <button type="button" class="tab-btn active" id="tabbtn-quick" onclick="switchTab('quick')">빠른 검색</button>
+        <button type="button" class="tab-btn" id="tabbtn-part" onclick="switchTab('part')">부품 등록/수정</button>
+        <button type="button" class="tab-btn" id="tabbtn-pcb" onclick="switchTab('pcb')">PCB/프로젝트</button>
       </div>
 
       <!-- ===== 빠른 검색 ===== -->
@@ -255,6 +255,9 @@
       <div class="tab-panel" id="tab-part">
         <section>
           <h2>부품 등록 / 수정</h2>
+          <div class="btn-row back-bar" style="display:none">
+            <button type="button" class="ghost" onclick="goBack()">← 돌아가기 (<span class="back-label">이전 화면</span>)</button>
+          </div>
           <div class="mode" id="partFormMode">새 부품 입력</div>
           <div class="empty">검색 결과의 [수정] 버튼을 누르면 이 폼이 채워지고 수정 모드가 됩니다. 빈 폼이면 새 부품으로 등록됩니다.</div>
           <input type="hidden" id="formPartId">
@@ -385,6 +388,9 @@
       <div class="tab-panel" id="tab-pcbparts">
         <section id="pcbPartsSection">
           <h2>PCB 사용 부품</h2>
+          <div class="btn-row back-bar" style="display:none">
+            <button type="button" class="ghost" onclick="goBack()">← 돌아가기 (<span class="back-label">이전 화면</span>)</button>
+          </div>
           <div class="display-row">PCB: <b id="pcbPartsLabel">-</b></div>
           <div class="btn-row">
             <button type="button" onclick="window.print()">인쇄</button>
@@ -397,6 +403,9 @@
       <div class="tab-panel" id="tab-stock">
         <section>
           <h2>재고 확인 / 보정</h2>
+          <div class="btn-row back-bar" style="display:none">
+            <button type="button" class="ghost" onclick="goBack()">← 돌아가기 (<span class="back-label">이전 화면</span>)</button>
+          </div>
           <div class="empty">빠른 검색 결과의 [재고확인] 버튼으로 대상을 선택하세요.</div>
           <input type="hidden" id="stockPartId">
           <div class="display-row">부품: <b id="stockPartName">-</b></div>
@@ -436,6 +445,15 @@
       var pcbCache = [];
       var currentPcbPartsPcbId = '';   // 현재 PCB 사용 부품 페이지가 보고 있는 PCB
       var lastPcbPartsRows = {};       // 현재 표시한 PCB 사용 부품 (link_id -> row)
+      var currentTab = 'quick';        // 현재 보고 있는 패널
+      var viewHistory = [];            // 돌아갈 지점 스택 [{tab, scrollY}]
+      var lastPartSearch = null;       // 마지막 부품 검색 {fn, payload} — 목록 재조회에 쓴다
+      var partResultsStale = false;    // 저장/삭제로 부품 목록 값이 낡았는지
+      // 뒤로 버튼에 표시할 화면 이름
+      var tabLabels = {
+        quick: '빠른 검색 결과', part: '부품 등록/수정',
+        pcb: 'PCB 검색 결과', pcbparts: 'PCB 사용 부품', stock: '재고 확인'
+      };
       // 대분류 고정 목록 (코드에서 관리). 부품의 대분류는 이 목록에서만 선택한다.
       var categoryLargeOptions = [
         '공구/장비', '기계부품', '기타', '미정', '부품', '소모품',
@@ -518,6 +536,10 @@
         return '<a href="' + escapeHtml(text) + '" target="_blank" rel="noopener">' + escapeHtml(label) + '</a>';
       }
 
+      function currentScrollY() {
+        return window.pageYOffset || document.documentElement.scrollTop || 0;
+      }
+
       function showTab(name) {
         var panels = document.querySelectorAll('.tab-panel');
         for (var i = 0; i < panels.length; i++) { panels[i].classList.remove('active'); }
@@ -527,7 +549,49 @@
         for (var j = 0; j < btns.length; j++) { btns[j].classList.remove('active'); }
         var btn = document.getElementById('tabbtn-' + name);
         if (btn) { btn.classList.add('active'); }
+        currentTab = name;
         window.scrollTo(0, 0);
+        updateBackBar();
+      }
+
+      // 상단 탭 바에서 직접 이동: 돌아갈 이력을 비우고 이동한다.
+      function switchTab(name) {
+        viewHistory = [];
+        showTab(name);
+        // 맨 위로 이동한 상태이므로 스크롤 복원 없이 목록만 갱신한다.
+        if (name === 'quick' && partResultsStale) { refreshPartResults(); }
+      }
+
+      // 목록에서 상세로 들어갈 때: 현재 화면과 보던 위치를 기억한다.
+      function openView(name) {
+        if (name !== currentTab) {
+          viewHistory.push({ tab: currentTab, scrollY: currentScrollY() });
+        }
+        showTab(name);
+      }
+
+      // 기억해 둔 이전 화면으로 돌아가고 보던 스크롤 위치까지 복원한다.
+      function goBack() {
+        var prev = viewHistory.pop();
+        if (!prev) { return; }
+        showTab(prev.tab);
+        window.scrollTo(0, prev.scrollY);
+        // 저장/삭제로 목록이 낡았으면 같은 조건으로 다시 조회한다. 응답이 늦게
+        // 도착해 표를 다시 그리므로, 스크롤 복원도 그 뒤에 한 번 더 한다.
+        if (prev.tab === 'quick' && partResultsStale) {
+          refreshPartResults(prev.scrollY);
+        }
+      }
+
+      // 이력이 있을 때만 각 패널의 뒤로 버튼을 보이고 라벨을 갱신한다.
+      function updateBackBar() {
+        var prev = viewHistory.length ? viewHistory[viewHistory.length - 1] : null;
+        var bars = document.querySelectorAll('.back-bar');
+        for (var i = 0; i < bars.length; i++) {
+          bars[i].style.display = prev ? '' : 'none';
+          var label = bars[i].querySelector('.back-label');
+          if (label && prev) { label.textContent = tabLabels[prev.tab] || '이전 화면'; }
+        }
       }
 
       function runServer(functionName, payload, onSuccess) {
@@ -560,22 +624,41 @@
       /* ===== 빠른 검색 ===== */
 
       function searchPartsUI() {
-        runServer('searchParts', fieldValue('partSearchKeyword'), renderPartResults);
+        lastPartSearch = { fn: 'searchParts', payload: fieldValue('partSearchKeyword') };
+        partResultsStale = false;
+        runServer(lastPartSearch.fn, lastPartSearch.payload, renderPartResults);
       }
 
       function resetPartSearch() {
         setField('partSearchKeyword', '');
         document.getElementById('partResults').innerHTML = '';
         lastPartResults = {};
+        lastPartSearch = null;
+        partResultsStale = false;
         setStatus('검색을 초기화했습니다.');
       }
 
       function searchByCategory() {
-        runServer('searchPartsByCategory', {
+        lastPartSearch = { fn: 'searchPartsByCategory', payload: {
           category_large: fieldValue('catSearchLarge'),
           category_medium: fieldValue('catSearchMedium'),
           category_small: fieldValue('catSearchSmall')
-        }, renderPartResults);
+        }};
+        partResultsStale = false;
+        runServer(lastPartSearch.fn, lastPartSearch.payload, renderPartResults);
+      }
+
+      // 마지막 검색을 같은 조건으로 다시 실행해 목록을 최신 값으로 갱신한다(화면 전환 없음).
+      // restoreScrollY를 주면 표를 다시 그린 뒤 그 위치로 스크롤을 되돌린다.
+      function refreshPartResults(restoreScrollY) {
+        partResultsStale = false;
+        if (!lastPartSearch) { return; }
+        runServer(lastPartSearch.fn, lastPartSearch.payload, function (parts) {
+          renderPartResults(parts);
+          if (restoreScrollY !== undefined && restoreScrollY !== null) {
+            window.scrollTo(0, restoreScrollY);
+          }
+        });
       }
 
       function renderPartResults(parts) {
@@ -800,7 +883,7 @@
         setField('description', p.description);
         setField('partMemo', p.memo);
         setPartMode(p.part_name);
-        showTab('part');
+        openView('part');
         setStatus('수정할 부품을 불러왔습니다: ' + p.part_name);
       }
 
@@ -864,6 +947,7 @@
           runServer('updatePart', payload, function () {
             setStatus('부품을 수정했습니다: ' + name);
             loadCategories();
+            partResultsStale = true;   // 돌아갈 때 목록을 다시 조회한다
           });
         } else {
           runServer('addPart', payload, function () {
@@ -885,7 +969,7 @@
         setField('newQuantity', p.quantity);
         setField('newQuantityLevel', p.quantity_level || '미확인');
         setField('stockLocation', p.location);
-        showTab('stock');
+        openView('stock');
         setStatus('재고 확인할 부품을 불러왔습니다: ' + p.part_name);
       }
 
@@ -952,6 +1036,7 @@
           }, function () {
             closeLinkModal();
             reloadPcbParts();
+            partResultsStale = true;   // 검색 결과의 [사용 PCB] 열이 낡는다
           });
           return;
         }
@@ -967,6 +1052,7 @@
         }, function () {
           closeLinkModal();
           reloadPcbParts();
+          partResultsStale = true;   // 검색 결과의 [사용 PCB] 열이 낡는다
         });
       }
 
@@ -974,7 +1060,8 @@
         var p = lastPartResults[id];
         var name = p ? p.part_name : id;
         if (!window.confirm('부품을 삭제(비활성)하시겠습니까?\n' + name)) { return; }
-        runServer('deletePart', id, function () { searchPartsUI(); loadCategories(); });
+        // 목록 화면에서 삭제하므로 곧바로 마지막 검색을 다시 실행한다.
+        runServer('deletePart', id, function () { refreshPartResults(); loadCategories(); });
       }
 
       /* ===== 분류만 수정하는 팝업 ===== */
@@ -1062,7 +1149,8 @@
         }, function () {
           closeCategoryModal();
           loadCategories();
-          searchByCategory();
+          // 키워드 검색 결과에서 분류를 고쳤어도 그 검색을 그대로 다시 실행한다.
+          refreshPartResults();
         });
       }
 
@@ -1072,7 +1160,11 @@
         if (!pid) { setStatus('저장된 부품만 삭제할 수 있습니다. (새 부품 입력 상태)'); return; }
         var name = fieldValue('partName') || pid;
         if (!window.confirm('부품을 삭제(비활성)하시겠습니까?\n' + name)) { return; }
-        runServer('deletePart', pid, function () { newPart(); loadCategories(); });
+        runServer('deletePart', pid, function () {
+          newPart();
+          loadCategories();
+          partResultsStale = true;   // 삭제된 부품이 목록에 남지 않게 한다
+        });
       }
 
       /* ===== 부품 수정/추가 (통합 폼) ===== */
@@ -1237,7 +1329,7 @@
         setText('pcbPartsLabel', p.project_name + ' / ' + p.pcb_name);
         var listEl = document.getElementById('pcbPartsResult');
         if (listEl) { listEl.innerHTML = '<div class="empty">불러오는 중...</div>'; }
-        showTab('pcbparts');
+        openView('pcbparts');
         runServer('getPcbPartsDetailed', p.pcb_id, renderPcbPartsTable);
       }
 
@@ -1349,6 +1441,7 @@
         }, function () {
           closeStockModal();
           reloadPcbParts();
+          partResultsStale = true;
         });
       }
 
@@ -1369,7 +1462,10 @@
       function deletePcbLinkUI(linkId) {
         if (!linkId) { return; }
         if (!window.confirm('이 부품 연결을 삭제하시겠습니까?')) { return; }
-        runServer('deletePartPcbLink', linkId, function () { reloadPcbParts(); });
+        runServer('deletePartPcbLink', linkId, function () {
+          reloadPcbParts();
+          partResultsStale = true;   // 검색 결과의 [사용 PCB] 열이 낡는다
+        });
       }
 
       function deletePcbUI(id) {
@@ -1445,6 +1541,7 @@
             setText('stockOldQuantity', data.part.quantity);
             setText('stockOldQuantityLevel', data.part.quantity_level);
           }
+          partResultsStale = true;
         });
       }
 
@@ -1473,12 +1570,15 @@
       bindCardActions('partResults');
       bindCardActions('pcbResults');
       bindPcbPartsActions();
+      updateBackBar();
       loadCategories();
       loadPcbProjects();
       fillLargeSelect('categoryLarge', '');
 
       // onclick 대상 함수 전역 등록
       window.showTab = showTab;
+      window.switchTab = switchTab;
+      window.goBack = goBack;
       window.setStatus = setStatus;
       window.searchPartsUI = searchPartsUI;
       window.resetPartSearch = resetPartSearch;
