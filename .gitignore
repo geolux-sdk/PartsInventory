@@ -6,3 +6,6 @@ migration/
 
 # 로컬 도구 설정 — git 추적 제외
 .claude/
+
+# clasp 프로젝트 설정(스크립트 ID 포함) — 저장소가 PUBLIC이므로 추적 제외
+.clasp.json
