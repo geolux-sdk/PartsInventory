@@ -489,6 +489,15 @@
         return raw;
       }
 
+      // 배경 로드(분류/프로젝트) 실패를 상태줄에 드러낸다. 조용히 무시하면
+      // 드롭다운만 비어 보여서 시트 접근 실패 같은 진짜 원인을 찾을 수 없다.
+      function reportLoadFailure(what, detail) {
+        // 서버가 준 실패 메시지(failure_)는 이미 원인을 담은 문장이라 그대로 쓴다.
+        if (typeof detail === 'string' && detail) { setStatus(detail); return; }
+        var message = detail && detail.message ? detail.message : safeStringify(detail);
+        setStatus(what + ' 불러오기 실패' + (message ? ': ' + message : ''));
+      }
+
       function fieldValue(id) {
         var el = document.getElementById(id);
         return el ? String(el.value).trim() : '';
@@ -757,13 +766,15 @@
         google.script.run
           .withSuccessHandler(function (raw) {
             var res = parseResult(raw);
-            if (res && res.success && res.data) {
-              categoryData = res.data;
-              populateCatLarge();
-              restoreCatSelection(prevLarge, prevMedium, prevSmall);
+            if (!res || !res.success || !res.data) {
+              reportLoadFailure('분류', res ? res.message : raw);
+              return;
             }
+            categoryData = res.data;
+            populateCatLarge();
+            restoreCatSelection(prevLarge, prevMedium, prevSmall);
           })
-          .withFailureHandler(function () { /* 분류 로드 실패는 조용히 무시 */ })
+          .withFailureHandler(function (error) { reportLoadFailure('분류', error); })
           .getCategoryTree();
       }
 
@@ -1198,14 +1209,16 @@
         google.script.run
           .withSuccessHandler(function (raw) {
             var res = parseResult(raw);
-            if (res && res.success && res.data) {
-              pcbCache = res.data;
-              populatePcbProjectSelect();
-              if (fieldValue('pcbProjectSelect')) { onPcbProjectChange(); }
-              else { showRecentPcbs(); }
+            if (!res || !res.success || !res.data) {
+              reportLoadFailure('PCB 프로젝트', res ? res.message : raw);
+              return;
             }
+            pcbCache = res.data;
+            populatePcbProjectSelect();
+            if (fieldValue('pcbProjectSelect')) { onPcbProjectChange(); }
+            else { showRecentPcbs(); }
           })
-          .withFailureHandler(function () { /* 프로젝트 로드 실패는 조용히 무시 */ })
+          .withFailureHandler(function (error) { reportLoadFailure('PCB 프로젝트', error); })
           .getPcbs();
       }
 
