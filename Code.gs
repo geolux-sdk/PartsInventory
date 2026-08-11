@@ -357,7 +357,9 @@ function updatePart(part) {
       }
 
       const previous = rowToObject_(sheet.getRange(rowIndex, 1, 1, headers.length).getValues()[0], headers);
-      const updates = compactUpdate_(input, ['part_id', 'active']);
+      // 폼에서 비운 필드는 실제로 지워지도록 빈 문자열도 그대로 반영한다.
+      // part_id/created_at/active 등 지워지면 안 되는 값은 아래에서 덮어쓴다.
+      const updates = presentFields_(input);
       const record = normalizeRecord_(SHEET_NAMES.PARTS, applyCategoryDefaults_(Object.assign({}, previous, updates, {
         part_id: previous.part_id,
         track_level: normalizeTrackLevel_(updates.track_level || previous.track_level),
@@ -554,7 +556,8 @@ function updatePcb(pcb) {
       }
 
       const previous = rowToObject_(sheet.getRange(rowIndex, 1, 1, headers.length).getValues()[0], headers);
-      const updates = compactUpdate_(input, ['pcb_id', 'active']);
+      // 폼에서 비운 필드는 실제로 지워지도록 빈 문자열도 그대로 반영한다.
+      const updates = presentFields_(input);
       const record = normalizeRecord_(SHEET_NAMES.PCB, Object.assign({}, previous, updates, {
         pcb_id: previous.pcb_id,
         created_at: previous.created_at,
@@ -619,6 +622,13 @@ function addPartPcbLink(link) {
       if (!pcb) {
         throw new Error('해당 pcb_id를 찾을 수 없습니다: ' + input.pcb_id);
       }
+      // 오래 열어둔 화면에서 삭제된 항목이 선택될 수 있으므로 활성 상태를 확인한다.
+      if (!isActive_(part.record)) {
+        throw new Error('삭제(비활성)된 부품에는 연결할 수 없습니다: ' + input.part_id);
+      }
+      if (!isActive_(pcb.record)) {
+        throw new Error('삭제(비활성)된 PCB에는 연결할 수 없습니다: ' + input.pcb_id);
+      }
 
       const duplicate = findDuplicatePartPcbLink_(input.part_id, input.pcb_id, input.refdes);
       if (duplicate) {
@@ -653,9 +663,10 @@ function updatePartPcbLink_(linkId, input) {
   }
   const previous = found.record;
   const record = normalizeRecord_(SHEET_NAMES.PART_PCB, Object.assign({}, previous, {
-    refdes: hasValue_(input.refdes) ? input.refdes : previous.refdes,
-    used_qty: hasValue_(input.used_qty) ? input.used_qty : previous.used_qty,
-    memo: hasValue_(input.memo) ? input.memo : previous.memo,
+    // 팝업에서 비운 값은 그대로 지워지게 한다. (키가 없을 때만 기존 값 유지)
+    refdes: pickUpdate_(input.refdes, previous.refdes),
+    used_qty: pickUpdate_(input.used_qty, previous.used_qty),
+    memo: pickUpdate_(input.memo, previous.memo),
     updated_at: new Date()
   }));
   found.sheet.getRange(found.rowIndex, 1, 1, found.headers.length)
@@ -791,25 +802,30 @@ function getPcbPartsDetailed(pcbId) {
       throw new Error('pcb_id가 필요합니다.');
     }
     const links = findPcbParts_(String(pcbId).trim(), '');
+    // 삭제(비활성)된 부품은 사용 부품 목록에서 제외한다.
     const partMap = {};
-    getRecords_(SHEET_NAMES.PARTS).forEach((part) => {
-      partMap[normalizeText_(part.part_id)] = part;
-    });
-    const rows = links.map((link) => {
-      const part = partMap[normalizeText_(link.part_id)] || {};
-      return {
-        link_id: link.link_id,
-        part_id: link.part_id,
-        part_name: link.part_name,
-        refdes: link.refdes,
-        used_qty: link.used_qty,
-        memo: link.memo,
-        quantity: part.quantity,
-        quantity_level: part.quantity_level,
-        unit: part.unit,
-        location: part.location
-      };
-    });
+    getRecords_(SHEET_NAMES.PARTS)
+      .filter((part) => isActive_(part))
+      .forEach((part) => {
+        partMap[normalizeText_(part.part_id)] = part;
+      });
+    const rows = links
+      .filter((link) => partMap[normalizeText_(link.part_id)])
+      .map((link) => {
+        const part = partMap[normalizeText_(link.part_id)];
+        return {
+          link_id: link.link_id,
+          part_id: link.part_id,
+          part_name: link.part_name,
+          refdes: link.refdes,
+          used_qty: link.used_qty,
+          memo: link.memo,
+          quantity: part.quantity,
+          quantity_level: part.quantity_level,
+          unit: part.unit,
+          location: part.location
+        };
+      });
     return success_('PCB 사용 부품을 불러왔습니다.', rows);
   } catch (error) {
     return failure_('PCB 사용 부품을 불러올 수 없습니다.', error);
@@ -1061,9 +1077,12 @@ function normalizeSearchToken_(value) {
 // PartPCB를 한 번만 읽어 part_id별 활성 링크 목록으로 묶는다.
 // 검색 결과 부품마다 시트를 다시 읽는 비용(O(n*m))을 없애기 위함.
 function buildPartUsageMap_() {
+  // 삭제(비활성)된 PCB는 부품의 "사용 PCB"에 더 이상 나타나지 않게 한다.
+  const activePcbs = activeIdSet_(SHEET_NAMES.PCB, 'pcb_id');
   const map = {};
   getRecords_(SHEET_NAMES.PART_PCB)
     .filter((link) => isActive_(link))
+    .filter((link) => activePcbs[normalizeText_(link.pcb_id)])
     .forEach((link) => {
       const pid = normalizeText_(link.part_id);
       if (!pid) {
@@ -1215,14 +1234,35 @@ function validateRequired_(record, fields, message) {
   }
 }
 
-function compactUpdate_(input, keepFields) {
-  const keep = keepFields || [];
+// 수정 폼은 모든 필드를 한 번에 보내므로, 빈 문자열은 "값을 지웠다"는 뜻으로 본다.
+// 키가 아예 없을 때(undefined/null)만 기존 값을 유지한다.
+function presentFields_(input) {
   return Object.keys(input).reduce((updates, key) => {
-    if (keep.indexOf(key) !== -1 || hasValue_(input[key])) {
+    if (input[key] !== undefined && input[key] !== null) {
       updates[key] = input[key];
     }
     return updates;
   }, {});
+}
+
+// 들어온 값이 없을 때만(키 자체가 없을 때만) 기존 값을 유지한다.
+// 빈 문자열은 지우려는 의도로 보고 그대로 반영한다.
+function pickUpdate_(next, previous) {
+  return next === undefined || next === null ? previous : next;
+}
+
+// 활성 상태인 id 집합을 만든다. 소프트 삭제된 부품/PCB가
+// PartPCB 연결을 타고 다시 노출되는 것을 막는 데 쓴다.
+function activeIdSet_(sheetName, idField) {
+  return getRecords_(sheetName)
+    .filter((record) => isActive_(record))
+    .reduce((set, record) => {
+      const id = normalizeText_(record[idField]);
+      if (id) {
+        set[id] = true;
+      }
+      return set;
+    }, {});
 }
 
 function hasValue_(value) {
@@ -1265,8 +1305,12 @@ function toClientSafe_(value) {
   try {
     const timeZone = Session.getScriptTimeZone();
     const json = JSON.stringify(value, function (key, val) {
-      if (val instanceof Date) {
-        return Utilities.formatDate(val, timeZone, 'yyyy-MM-dd HH:mm:ss');
+      // JSON.stringify는 replacer보다 Date.toJSON()을 먼저 호출하므로 val은 이미
+      // UTC ISO 문자열이다. 원본 Date는 holder(this)에서 꺼내야 한다. 그러지 않으면
+      // 한국 시간 자정인 날짜가 UTC로 하루 밀려 내려간다.
+      const raw = this[key];
+      if (raw instanceof Date) {
+        return Utilities.formatDate(raw, timeZone, 'yyyy-MM-dd HH:mm:ss');
       }
       if (typeof val === 'number' && !isFinite(val)) {
         return null;
